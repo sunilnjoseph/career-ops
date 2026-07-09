@@ -378,6 +378,7 @@ async function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes('--dry-run');
   const verify = args.includes('--verify');
+  const logFiltered = args.includes('--log-filtered');
   const companyFlag = args.indexOf('--company');
   const filterCompany = companyFlag !== -1 ? args[companyFlag + 1]?.toLowerCase() : null;
 
@@ -432,6 +433,7 @@ async function main() {
   let totalFilteredLocation = 0;
   let totalDupes = 0;
   const newOffers = [];
+  const filteredOffers = [];
   const errors = [...resolveErrors];
 
   const tasks = targets.map(company => async () => {
@@ -462,6 +464,7 @@ async function main() {
       for (const job of jobs) {
         if (!titleFilter(job.title)) {
           totalFilteredTitle++;
+          if (logFiltered) filteredOffers.push(job);
           continue;
         }
         if (!locationFilter(job.location)) {
@@ -565,6 +568,16 @@ async function main() {
     } else {
       console.log(`\nResults saved to ${PIPELINE_PATH} and ${SCAN_HISTORY_PATH}`);
     }
+  }
+
+  if (logFiltered && filteredOffers.length > 0) {
+    const filteredPath = 'data/scan-filtered.tsv';
+    const header = 'company\ttitle\tlocation\turl\n';
+    const rows = filteredOffers
+      .map(o => `${o.company}\t${o.title}\t${o.location || ''}\t${o.url}`)
+      .join('\n') + '\n';
+    writeFileSync(filteredPath, header + rows, 'utf-8');
+    console.log(`\nFiltered titles written to ${filteredPath} (${filteredOffers.length} rows)`);
   }
 
   console.log(`\n→ Run /career-ops pipeline to evaluate new offers.`);

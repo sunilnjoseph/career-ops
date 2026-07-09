@@ -138,6 +138,12 @@ func NewPipelineModel(t theme.Theme, apps []model.CareerApplication, metrics mod
 	return m
 }
 
+// IsInInputMode reports whether the pipeline is currently capturing text input
+// (search bar or status picker). Used by the app layer to suppress global nav shortcuts.
+func (m PipelineModel) IsInInputMode() bool {
+	return m.searchInput || m.statusPicker
+}
+
 // Init implements tea.Model.
 func (m PipelineModel) Init() tea.Cmd {
 	return nil
@@ -1036,6 +1042,7 @@ func (m PipelineModel) renderHelp() string {
 		keyStyle.Render("c") + descStyle.Render(" change  ") +
 		keyStyle.Render("v") + descStyle.Render(" view  ") +
 		keyStyle.Render("p") + descStyle.Render(" progress  ") +
+		keyStyle.Render("1-4") + descStyle.Render(" section  ") +
 		keyStyle.Render("q") + descStyle.Render(" quit")
 
 	gap := m.width - lipgloss.Width(keys) - lipgloss.Width(brand) - 2

@@ -164,12 +164,7 @@ async function generatePDF() {
     const pdfBuffer = await page.pdf({
       format: format,
       printBackground: true,
-      margin: {
-        top: '0.6in',
-        right: '0.6in',
-        bottom: '0.6in',
-        left: '0.6in',
-      },
+      margin: { top: '0.5cm', right: '0.5cm', bottom: '0.5cm', left: '0.5cm' },
       preferCSSPageSize: false,
     });
 

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=$(jq -r '.tool_input.file_path'); echo \"$f\" | grep -q 'batch/tracker-additions/.*\\.tsv' && cd /Users/sunilnakka/career-ops && node merge-tracker.mjs 2>/dev/null || true",
+            "statusMessage": "Merging tracker..."
+          }
+        ]
+      }
+    ]
+  }
+}

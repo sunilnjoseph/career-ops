@@ -1,0 +1,112 @@
+[
+  {
+    "id": "202e8d6d-9f75-4cdd-9357-88c2e9ae4fd9",
+    "date": "2026-06-07T00:54:37.260Z",
+    "input_preview": "https://www.linkedin.com/jobs/view/4418253300/",
+    "cost_usd": 0.24908550000000002,
+    "input_tokens": 13,
+    "output_tokens": 1946,
+    "duration_ms": 44326,
+    "exit_code": 0
+  },
+  {
+    "id": "fc16694f-b39a-40b7-9682-cc7852b52d27",
+    "date": "2026-06-07T01:09:19.877Z",
+    "input_preview": "https://www.linkedin.com/jobs/view/4418253300/",
+    "cost_usd": 0.8057966999999999,
+    "input_tokens": 90,
+    "output_tokens": 14832,
+    "duration_ms": 323637,
+    "exit_code": 0
+  },
+  {
+    "id": "8b4c7edf-ab58-4ace-a397-9cf9aff4b35c",
+    "date": "2026-06-09T07:44:14.246Z",
+    "input_preview": "CV: Navi – Group Product Manager",
+    "cost_usd": 0.7773510499999999,
+    "input_tokens": 22,
+    "output_tokens": 17767,
+    "duration_ms": 322933,
+    "exit_code": 0
+  },
+  {
+    "id": "ad4505ef-f64a-423a-8e39-ded7cf566d82",
+    "date": "2026-06-09T08:16:29.683Z",
+    "input_preview": "CV: Navi – Group Product Manager",
+    "cost_usd": 0.5239706,
+    "input_tokens": 10,
+    "output_tokens": 19302,
+    "duration_ms": 321257,
+    "exit_code": 0
+  },
+  {
+    "id": "6847fc70-72ef-4569-b96c-c489bc8a30b6",
+    "date": "2026-06-09T10:44:00.028Z",
+    "input_preview": "https://job-boards.eu.greenhouse.io/tamara/jobs/4852757101",
+    "cost_usd": 0.5973750999999999,
+    "input_tokens": 3119,
+    "output_tokens": 11211,
+    "duration_ms": 267909,
+    "exit_code": 0
+  },
+  {
+    "id": "02dc7972-a94b-4c85-ae45-c99950c30a61",
+    "date": "2026-06-09T10:52:49.277Z",
+    "input_preview": "CV: Jupiter – Director of Product (AI)",
+    "cost_usd": 1.2363282500000001,
+    "input_tokens": 28,
+    "output_tokens": 27271,
+    "duration_ms": 481586,
+    "exit_code": 0
+  },
+  {
+    "id": "afd89780-c1ee-4744-8489-8500ae65c28d",
+    "date": "2026-06-09T11:04:44.052Z",
+    "input_preview": "CV: Navi – Group Product Manager",
+    "cost_usd": 0.6428556499999999,
+    "input_tokens": 15,
+    "output_tokens": 17089,
+    "duration_ms": 310530,
+    "exit_code": 0
+  },
+  {
+    "id": "90cac9dc-38ae-4fa5-8324-4b39ec9cbb3d",
+    "date": "2026-06-09T11:22:47.652Z",
+    "input_preview": "CV: Tamara – Senior Product Manager, Banking Product",
+    "cost_usd": 0.49048085,
+    "input_tokens": 12,
+    "output_tokens": 12869,
+    "duration_ms": 217554,
+    "exit_code": 0
+  },
+  {
+    "id": "7765252f-84ff-4ac7-9425-fb73e8760a90",
+    "date": "2026-06-09T11:33:05.694Z",
+    "input_preview": "CV: PRYPCO – Senior/Principal Product Manager, New Ventures",
+    "cost_usd": 0.5828482,
+    "input_tokens": 12,
+    "output_tokens": 16879,
+    "duration_ms": 249991,
+    "exit_code": 0
+  },
+  {
+    "id": "68fb4894-50c7-41d5-a3c2-8f1ad51aaa6f",
+    "date": "2026-06-10T12:44:44.000Z",
+    "input_preview": "CV: Zip – Senior / Principal Product Manager",
+    "cost_usd": 0.47977175,
+    "input_tokens": 9,
+    "output_tokens": 14170,
+    "duration_ms": 206457,
+    "exit_code": 0
+  },
+  {
+    "id": "b54222e3-9dae-4dc8-8452-fbe83753a9bf",
+    "date": "2026-06-10T12:52:43.213Z",
+    "input_preview": "https://jobs.lever.co/tala/b1f72c5a-d7f3-4ed6-8a9c-879a03dbb7c0",
+    "cost_usd": 0.96908795,
+    "input_tokens": 897,
+    "output_tokens": 21269,
+    "duration_ms": 579906,
+    "exit_code": 0
+  }
+]

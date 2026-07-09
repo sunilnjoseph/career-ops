@@ -10,43 +10,42 @@
    - US/Canada → `letter`
    - Rest of the world → `a4`
 6. Detect role archetype → adapt framing
-7. Rewrite Professional Summary by injecting JD keywords + exit narrative bridge ("Built and sold a business. Now applying systems thinking to [JD domain].")
+7. Rewrite Professional Summary — **HARD LIMIT: 2 sentences max, never more than 3 printed lines.** Inject JD keywords + exit narrative bridge ("Built and sold a business. Now applying systems thinking to [JD domain].") Keep it tight — cut ruthlessly.
 8. Select top 3-4 most relevant projects for the job
 9. Reorder experience bullets by JD relevance
 10. Build competency grid from JD requirements (6-8 keyword phrases)
 11. Inject keywords naturally into existing achievements (NEVER invent)
-12. Generate full HTML from template + personalized content
+12. Read `templates/cv-template.html`, fill all `{{PLACEHOLDER}}` tokens with personalized content (see Template section below)
 13. Read `name` from `config/profile.yml` → normalize to kebab-case lowercase (e.g. "John Doe" → "john-doe") → `{candidate}`
-14. Write HTML to `/tmp/cv-{candidate}-{company}.html`
+14. Write filled HTML to `/tmp/cv-{candidate}-{company}.html`
 15. Execute: `node generate-pdf.mjs /tmp/cv-{candidate}-{company}.html output/cv-{candidate}-{company}-{YYYY-MM-DD}.pdf --format={letter|a4}`
 16. Report: PDF path, number of pages, keyword coverage %
+
+## Template
+
+Read `templates/cv-template.html` and fill every `{{PLACEHOLDER}}` with the personalized content from the steps above. Write the result to `/tmp/cv-{candidate}-{company}.html`.
+
+- Page width and margins are controlled by `generate-pdf.mjs` via the `--format` flag (A4 default, letter for US/Canada). Do not set inline width on `.page`.
+- `{{PHONE}}` — if `config/profile.yml` has a non-empty `phone`, expand to `<span class="contact-sep">·</span><a href="tel:{phone}">{phone}</a>`; otherwise empty string. **No SVG icons.**
+- `{{LOCATION}}` — always empty string. Do not render location in the header.
+- `{{PROJECTS_SECTION}}` — full `<section>` HTML block for top 3-4 relevant projects; empty string if no projects
+- `{{CERTIFICATIONS_SECTION}}` — full `<section>` HTML block for certifications; empty string if none
 
 ## ATS Rules (clean parsing)
 
 - Single-column layout (no sidebars, no parallel columns)
-- Standard headers: "Professional Summary", "Work Experience", "Education", "Skills", "Certifications", "Projects"
+- Standard headers: "Summary", "Core Competencies", "Work Experience", "Education", "Skills", "Certifications", "Projects"
 - No text in images/SVGs
 - No critical info in PDF headers/footers (ATS ignores them)
 - UTF-8, selectable text (not rasterized)
 - No nested tables
 - Distributed JD keywords: Summary (top 5), first bullet of each role, Skills section
 
-## PDF Design
-
-- **Fonts**: Space Grotesk (headings, 600-700) + DM Sans (body, 400-500)
-- **Fonts self-hosted**: `fonts/`
-- **Header**: name in Space Grotesk 24px bold + gradient line `linear-gradient(to right, hsl(187,74%,32%), hsl(270,70%,45%))` 2px + contact row
-- **Section headers**: Space Grotesk 13px, uppercase, letter-spacing 0.05em, color cyan primary
-- **Body**: DM Sans 11px, line-height 1.5
-- **Company names**: accent purple color `hsl(270,70%,45%)`
-- **Margins**: 0.6in
-- **Background**: pure white
-
 ## Section order (optimized "6-second recruiter scan")
 
-1. Header (large name, gradient, contact, portfolio link)
-2. Professional Summary (3-4 lines, keyword-dense)
-3. Core Competencies (6-8 keyword phrases in flex-grid)
+1. Header (name, contact line)
+2. Professional Summary (2 sentences, keyword-dense)
+3. Core Competencies (6-8 keyword phrases)
 4. Work Experience (reverse chronological)
 5. Projects (top 3-4 most relevant)
 6. Education & Certifications
@@ -61,35 +60,30 @@ Examples of legitimate reformulation:
 
 **NEVER add skills that the candidate does not have. Only reword real experience using the exact JD vocabulary.**
 
-## Template HTML
-
-Use the template in `cv-template.html`. Replace the `{{...}}` placeholders with personalized content:
+## Template HTML placeholders
 
 | Placeholder | Content |
 |-------------|-----------|
 | `{{LANG}}` | `en` or `es` |
-| `{{PAGE_WIDTH}}` | `8.5in` (letter) or `210mm` (A4) |
-| `{{NAME}}` | (from profile.yml) |
-| `{{PHONE}}` | (from profile.yml — include with its separator only when `profile.yml` has a non-empty `phone` value; omit both `<span>` and `<span class="separator">` otherwise) |
-| `{{EMAIL}}` | (from profile.yml) |
-| `{{LINKEDIN_URL}}` | [from profile.yml] |
-| `{{LINKEDIN_DISPLAY}}` | [from profile.yml] |
-| `{{PORTFOLIO_URL}}` | [from profile.yml] (or /es depending on language) |
-| `{{PORTFOLIO_DISPLAY}}` | [from profile.yml] (or /es depending on language) |
-| `{{LOCATION}}` | [from profile.yml] |
-| `{{SECTION_SUMMARY}}` | Professional Summary |
-| `{{SUMMARY_TEXT}}` | Personalized summary with keywords |
-| `{{SECTION_COMPETENCIES}}` | Core Competencies |
-| `{{COMPETENCIES}}` | `<span class="competency-tag">keyword</span>` × 6-8 |
-| `{{SECTION_EXPERIENCE}}` | Work Experience |
-| `{{EXPERIENCE}}` | HTML for each job with reordered bullets |
-| `{{SECTION_PROJECTS}}` | Projects |
-| `{{PROJECTS}}` | HTML for top 3-4 projects |
-| `{{SECTION_EDUCATION}}` | Education |
+| `{{NAME}}` | Full name (from profile.yml) |
+| `{{EMAIL}}` | Email (from profile.yml) |
+| `{{PHONE}}` | Full phone block with separator, or empty string — see Template section |
+| `{{LINKEDIN_URL}}` | LinkedIn URL (from profile.yml) |
+| `{{LINKEDIN_DISPLAY}}` | LinkedIn display text (from profile.yml) |
+| `{{PORTFOLIO_URL}}` | Portfolio URL (from profile.yml, append `/es` for Spanish) |
+| `{{PORTFOLIO_DISPLAY}}` | Portfolio display text (from profile.yml) |
+| `{{LOCATION}}` | Location block with separator, or empty string — see Template section |
+| `{{SECTION_SUMMARY}}` | `Summary` |
+| `{{SUMMARY_TEXT}}` | Personalized summary — **HARD LIMIT: 2 sentences. 3 printed lines maximum. No exceptions.** |
+| `{{SECTION_COMPETENCIES}}` | `Core Competencies` |
+| `{{COMPETENCIES}}` | Dot-separated plain text: `Keyword One · Keyword Two · Keyword Three` (6-8 terms, no HTML tags) |
+| `{{SECTION_EXPERIENCE}}` | `Work Experience` |
+| `{{EXPERIENCE}}` | HTML for each job — **ALWAYS use this exact two-row structure, no exceptions:** `<div class="two-col"><div class="left designation">{Title}</div><div class="right">{Date}</div></div><div class="gap-sm"></div><div class="two-col"><div class="left company">{Company}</div><div class="right">{Location}</div></div><div class="gap-md"></div><ul class="highlights">...</ul><div class="gap-lg"></div>` |
+| `{{PROJECTS_SECTION}}` | Full `<section>` block for top 3-4 projects, or empty string |
+| `{{SECTION_EDUCATION}}` | `Education` |
 | `{{EDUCATION}}` | Education HTML |
-| `{{SECTION_CERTIFICATIONS}}` | Certifications |
-| `{{CERTIFICATIONS}}` | Certifications HTML |
-| `{{SECTION_SKILLS}}` | Skills |
+| `{{CERTIFICATIONS_SECTION}}` | Full `<section>` block for certifications, or empty string |
+| `{{SECTION_SKILLS}}` | `Skills` |
 | `{{SKILLS}}` | Skills HTML |
 
 ## Canva CV Generation (optional)

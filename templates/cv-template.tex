@@ -5,119 +5,332 @@
 %------------------------
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%  Random Stuff %%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\documentclass[letterpaper,11pt]{article}
-\usepackage{latexsym}
-\usepackage[empty]{fullpage}
+\documentclass[10pt, a4paper]{article}
+
+\usepackage[
+    ignoreheadfoot,
+    top=1 cm,
+    bottom=1 cm,
+    left=1 cm,
+    right=1 cm,
+    footskip=1.0 cm,
+]{geometry}
 \usepackage{titlesec}
-\usepackage{marvosym}
-\usepackage[usenames,dvipsnames]{color}
-\usepackage{verbatim}
-\usepackage{enumitem}
-\usepackage[hidelinks]{hyperref}
-\usepackage{fancyhdr}
-\usepackage[english]{babel}
 \usepackage{tabularx}
-\usepackage{fontawesome}
-\usepackage{multicol}
-\setlength{\multicolsep}{-3.0pt}
-\setlength{\columnsep}{-1pt}
-\input{glyphtounicode}
-\pagestyle{fancy}
-\fancyhf{} % clear all header and footer fields
-\fancyfoot{}
-\renewcommand{\headrulewidth}{0pt}
-\renewcommand{\footrulewidth}{0pt}
-% Adjust margins
-\addtolength{\oddsidemargin}{-0.6in}
-\addtolength{\evensidemargin}{-0.5in}
-\addtolength{\textwidth}{1.19in}
-\addtolength{\topmargin}{-.7in}
-\addtolength{\textheight}{1.4in}
-\urlstyle{same}
-\raggedbottom
-\raggedright
-\setlength{\tabcolsep}{0in}
-% Sections formatting
-\titleformat{\section}{
-  \vspace{-7pt}\scshape\raggedright\large\bfseries
-}{}{0em}{}[\color{black}\titlerule \vspace{0pt}]
-% Ensure that generate pdf is machine readable/ATS parsable
-\pdfgentounicode=1
+\usepackage{array}
+\usepackage[dvipsnames]{xcolor}
+\definecolor{primaryColor}{RGB}{0, 79, 144}
+\usepackage{enumitem}
+\usepackage{fontawesome5}
+\usepackage{amsmath}
+\usepackage[
+    pdftitle={Sunil Nakka's CV},
+    pdfauthor={Sunil Nakka},
+    pdfcreator={LaTeX with RenderCV},
+    colorlinks=true,
+    urlcolor=primaryColor
+]{hyperref}
+\usepackage[pscoord]{eso-pic}
+\usepackage{calc}
+\usepackage{bookmark}
+\usepackage{lastpage}
+\usepackage{changepage}
+\usepackage{paracol}
+\usepackage{ifthen}
+\usepackage{needspace}
+\usepackage{iftex}
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%  Commands  %%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\newcommand{\resumeItem}[1]{
-  \item\small{
-    {#1 \vspace{-3pt}}
-  }
-}
-\newcommand{\resumeSubheading}[4]{
-  \vspace{-3pt}\item
-    \begin{tabular*}{1.0\textwidth}[t]{l@{\extracolsep{\fill}}r}
-      \textbf{#1} & \textbf{\small #2} \\
-      \textit{\small#3} & \textit{\small #4} \\
-    \end{tabular*}\vspace{-7pt}
-}
-\newcommand{\resumeSubheadingContinue}[2]{
-  \vspace{-3pt}
-    \begin{tabular*}{1.0\textwidth}[t]{l@{\extracolsep{\fill}}r}
-      \textit{\small#1} & \textit{\small #2} \\
-    \end{tabular*}\vspace{-7pt}
-}
-\newcommand{\resumeProjectHeading}[2]{
-  \vspace{-3pt}\item
-    \begin{tabular*}{1.0\textwidth}[t]{l@{\extracolsep{\fill}}r}
-      \textbf{#1} & \textbf{\small #2} \\
-    \end{tabular*}\vspace{-7pt}
-}
-\newcommand{\resumeSubItem}[1]{\resumeItem{#1}\vspace{0pt}}
-\renewcommand\labelitemi{$\vcenter{\hbox{\tiny$\bullet$}}$}
-\renewcommand\labelitemii{$\vcenter{\hbox{\tiny$\bullet$}}$}
-\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.0in, label={}]}
-\newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
-\newcommand{\resumeItemListStart}{\begin{itemize}}
-\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{0pt}}
+\ifPDFTeX
+    \input{glyphtounicode}
+    \pdfgentounicode=1
+    \usepackage[utf8]{inputenc}
+    \usepackage{lmodern}
+\fi
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%  Heading  %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\AtBeginEnvironment{adjustwidth}{\partopsep0pt}
+\pagestyle{empty}
+\setcounter{secnumdepth}{0}
+\setlength{\parindent}{0pt}
+\setlength{\topskip}{0pt}
+\setlength{\columnsep}{0cm}
+
+\titleformat{\section}{\needspace{4\baselineskip}\bfseries\large}{}{0pt}{}[\vspace{1pt}\titlerule]
+
+\titlespacing{\section}{
+    -1pt
+}{
+    0.3 cm
+}{
+    0.2 cm
+}
+
+\renewcommand\labelitemi{$\circ$}
+\newenvironment{highlights}{
+    \begin{itemize}[
+        topsep=0.10 cm,
+        parsep=0.10 cm,
+        partopsep=0pt,
+        itemsep=0pt,
+        leftmargin=0.4 cm + 10pt
+    ]
+}{
+    \end{itemize}
+}
+
+\newenvironment{highlightsforbulletentries}{
+    \begin{itemize}[
+        topsep=0.10 cm,
+        parsep=0.10 cm,
+        partopsep=0pt,
+        itemsep=0pt,
+        leftmargin=10pt
+    ]
+}{
+    \end{itemize}
+}
+
+\newenvironment{onecolentry}{
+    \begin{adjustwidth}{
+        0.2 cm + 0.00001 cm
+    }{
+        0.2 cm + 0.00001 cm
+    }
+}{
+    \end{adjustwidth}
+}
+
+\newenvironment{twocolentry}[2][]{
+    \onecolentry
+    \def\secondColumn{#2}
+    \setcolumnwidth{\fill, 3.8 cm}
+    \begin{paracol}{2}
+}{
+    \switchcolumn \raggedleft \secondColumn
+    \end{paracol}
+    \endonecolentry
+}
+
+\newenvironment{header}{
+    \setlength{\topsep}{0pt}\par\kern\topsep\centering\linespread{1.5}
+}{
+    \par\kern\topsep
+}
+
+\let\hrefWithoutArrow\href
+\renewcommand{\href}[2]{\hrefWithoutArrow{#1}{\ifthenelse{\equal{#2}{}}{ }{#2 }\raisebox{.15ex}{\footnotesize \faExternalLink*}}}
+
+
 \begin{document}
-    \begin{center}
-        % NAME
-        {\Huge\scshape {{NAME}}}
-        % SUBHEADING
-        \\ {{CONTACT_LINE}}\\
-        \small
-        % EMAIL
-        \href{mailto:{{EMAIL_URL}}}{\raisebox{-0.2\height}\faEnvelope\  \underline{{{EMAIL_DISPLAY}}}} ~
-        % LINKEDIN
-        \href{{{LINKEDIN_URL}}}{\raisebox{-0.2\height}\faLinkedin\ \underline{{{LINKEDIN_DISPLAY}}}}  ~
-        % GITHUB
-        \href{{{GITHUB_URL}}}{\raisebox{-0.2\height}\faGithub\ \underline{{{GITHUB_DISPLAY}}}}
-    \end{center}
+    \newcommand{\AND}{\unskip
+        \cleaders\copy\ANDbox\hskip\wd\ANDbox
+        \ignorespaces
+    }
+    \newsavebox\ANDbox
+    \sbox\ANDbox{}
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%  Education  %%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{Education}
-  \resumeSubHeadingListStart
-{{EDUCATION}}
-  \resumeSubHeadingListEnd
+    \begin{header}
+        \textbf{\fontsize{24 pt}{24 pt}\selectfont Sunil Nakka}
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%  Experience  %%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{Work Experience}
-  \resumeSubHeadingListStart
-{{EXPERIENCE}}
-  \resumeSubHeadingListEnd
+        \vspace{0.3 cm}
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%  PROJECTS  %%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{Personal Projects}
-\resumeSubHeadingListStart
-{{PROJECTS}}
-\resumeSubHeadingListEnd
+        \normalsize
+        \mbox{\hrefWithoutArrow{mailto:worksunilnakka@gmail.com}{\color{black}{\footnotesize\faEnvelope[regular]}\hspace*{0.13cm}worksunilnakka@gmail.com}}%
+        \kern 0.25 cm%
+        \AND%
+        \kern 0.25 cm%
+        \mbox{\hrefWithoutArrow{tel:+919633837040}{\color{black}{\footnotesize\faPhone*}\hspace*{0.13cm}+91 96338 37040}}%
+        \kern 0.25 cm%
+        \AND%
+        \kern 0.25 cm%
+        \mbox{\hrefWithoutArrow{https://sunilnakka.com}{\color{black}{\footnotesize\faLink}\hspace*{0.13cm}sunilnakka.com}}%
+        \kern 0.25 cm%
+        \AND%
+        \kern 0.25 cm%
+        \mbox{\hrefWithoutArrow{https://linkedin.com/in/sunilnakka}{\color{black}{\footnotesize\faLinkedinIn}\hspace*{0.13cm}LinkedIn Profile}}%
+    \end{header}
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%  Technical Skills  %%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{Technical Skills}
-\vspace{-7pt}
-\begin{itemize}
-[leftmargin=0.15in, label={}]\small{\item{
-{{SKILLS}}
-}}
-\end{itemize}
+    \vspace{0.3 cm - 0.3 cm}
+
+
+    \section{Summary}
+
+        \begin{onecolentry}
+            Product \& Design Lead with 8+ years driving 0→1 innovation across fintech, blockchain, and enterprise \& SME SaaS. Shipped 10+ market-first products. Expert in translating complex problems into user-centric solutions.
+        \end{onecolentry}
+
+
+    \section{Experience}
+
+        \begin{twocolentry}{
+        \textit{Nov 2024 – Present}}
+            \textbf{Product Lead – Vertical AI Agents \& Banking Infrastructure}
+        \end{twocolentry}
+
+        \vspace{0.05 cm}
+
+        \begin{twocolentry}{
+        \textit{Bengaluru, India}}
+            \textit{Xalts (Accel \& Citi Ventures Backed)}
+        \end{twocolentry}
+
+        \vspace{0.10 cm}
+        \begin{onecolentry}
+            \begin{highlights}
+                \item Building an Agentic AI platform to automate \$500M+ in trade \& treasury transactions and enterprise workflows for Fortune 500 companies including Tata and AM/NS.
+                \item Designed a unified bank connectivity layer integrating 7 global banks (HSBC, DBS, MUFG, etc.), cutting integration time by 83\% (from 18 to 3 months).
+            \end{highlights}
+        \end{onecolentry}
+
+        \vspace{0.2 cm}
+
+        \begin{twocolentry}{
+        \textit{Jun 2023 – Present}}
+            \textbf{Product \& Design Lead – Digital Assets Studio}
+        \end{twocolentry}
+
+        \vspace{0.05 cm}
+
+        \begin{twocolentry}{
+        \textit{Bengaluru, India}}
+            \textit{Xalts (Accel \& Citi Ventures Backed)}
+        \end{twocolentry}
+
+        \vspace{0.10 cm}
+        \begin{onecolentry}
+            \begin{highlights}
+                \item Led design \& development of a multi-chain tokenization and orchestration platform for financial institutions, automating on-chain and off-chain workflows for trade finance and bond tokenization.
+                \item Deployed Turkey's first bank-secured tokenization in 3 weeks; completed 2 POCs with global banks.
+                \item Spearheaded Blockchain Console \& IAM Wallet apps on ERC-4337 (Account Abstraction) for institutional custody, including integration with Fireblocks.
+                \item Founding PM; led a 7-member global team across Product and Design.
+            \end{highlights}
+        \end{onecolentry}
+
+        \vspace{0.2 cm}
+
+        \begin{twocolentry}{
+        \textit{Oct 2022 – Jun 2023}}
+            \textbf{Senior PM – Blockchain Platforms}
+        \end{twocolentry}
+
+        \vspace{0.05 cm}
+
+        \begin{twocolentry}{
+        \textit{Bengaluru, India}}
+            \textit{Spydra (Graviton Backed)}
+        \end{twocolentry}
+
+        \vspace{0.10 cm}
+        \begin{onecolentry}
+            \begin{highlights}
+                \item Built and launched a low-code asset tokenization app on Hyperledger Fabric from the ground up, enabling Raymond Retail's \$121M/yr supply chain savings and counterfeit reduction.
+                \item Designed on-chain listeners for real-time blockchain event streaming and enterprise integrations.
+            \end{highlights}
+        \end{onecolentry}
+
+        \vspace{0.2 cm}
+
+        \begin{twocolentry}{
+        \textit{Feb 2020 – Mar 2022}}
+            \textbf{Founding Product Manager / Senior PM}
+        \end{twocolentry}
+
+        \vspace{0.05 cm}
+
+        \begin{twocolentry}{
+        \textit{Bengaluru, India}}
+            \textit{Klub (Sequoia \& Antler Backed)}
+        \end{twocolentry}
+
+        \vspace{0.10 cm}
+        \begin{onecolentry}
+            \begin{highlights}
+                \item 1st Product hire at pre-seed stage; led all aspects of Product \& Design and built a 10-member team; built a marketplace from the ground up, facilitating \$4M in investments in the first year.
+                \item Engineered 10+ data integrations with banking, revenue, and payment APIs, automating 85\% of underwriting workflows and scaling operations to 500+ funded brands in 2 years.
+                \item Launched the investor-facing Patrons app, increasing transaction velocity by 60\% with 700+ investments across 300+ rounds engaging 5,000+ high-ticket active investors.
+                \item Developed an internal investment operations portal managing \$10M+ investments across 2 financial products, cutting approval cycles by 40\%.
+            \end{highlights}
+        \end{onecolentry}
+
+        \vspace{0.2 cm}
+
+        \begin{twocolentry}{
+        \textit{2017 – 2020}}
+            \textbf{Product Manager}
+        \end{twocolentry}
+
+        \vspace{0.05 cm}
+
+        \begin{twocolentry}{
+        \textit{Remote}}
+            \textit{TeamWave}
+        \end{twocolentry}
+
+        \vspace{0.10 cm}
+        \begin{onecolentry}
+            \begin{highlights}
+                \item Managed product development for a CRM and project management SaaS platform serving SMEs.
+            \end{highlights}
+        \end{onecolentry}
+
+        \vspace{0.2 cm}
+
+        \begin{twocolentry}{
+        \textit{2017}}
+            \textbf{Co-founder}
+        \end{twocolentry}
+
+        \vspace{0.05 cm}
+
+        \begin{twocolentry}{
+        \textit{India}}
+            \textit{Drone Tech Startup}
+        \end{twocolentry}
+
+        \vspace{0.10 cm}
+        \begin{onecolentry}
+            \begin{highlights}
+                \item Co-founded an early-stage drone technology venture.
+            \end{highlights}
+        \end{onecolentry}
+
+
+    \section{Skills}
+
+        \begin{onecolentry}
+            \textbf{Product:} 0→1 Product Strategy, Roadmapping, User Research, Agile/Scrum, PRDs, Wireframing
+        \end{onecolentry}
+
+        \vspace{0.2 cm}
+
+        \begin{onecolentry}
+            \textbf{Design:} Figma, UX Design, Prototyping, Design Systems
+        \end{onecolentry}
+
+        \vspace{0.2 cm}
+
+        \begin{onecolentry}
+            \textbf{Domains:} Fintech, Blockchain (Hyperledger Fabric, ERC-4337), Trade Finance, Revenue-Based Financing, Enterprise SaaS, Agentic AI
+        \end{onecolentry}
+
+        \vspace{0.2 cm}
+
+        \begin{onecolentry}
+            \textbf{Integrations:} REST APIs, Banking APIs, Fireblocks, Multi-chain Tokenization
+        \end{onecolentry}
+
+
+    \section{Education}
+
+        \begin{twocolentry}{
+        \textit{2013 – 2017}}
+            \textbf{National Institute of Technology, Calicut}
+        \end{twocolentry}
+
+        \vspace{0.05 cm}
+
+        \begin{twocolentry}{
+        \textit{Calicut, India}}
+            \textit{Bachelor of Technology (B.Tech.)}
+        \end{twocolentry}
 
 \end{document}
