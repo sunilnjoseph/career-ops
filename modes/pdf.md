@@ -17,13 +17,13 @@
 11. Inject keywords naturally into existing achievements (NEVER invent)
 12. Read `templates/cv-template.html`, fill all `{{PLACEHOLDER}}` tokens with personalized content (see Template section below)
 13. Read `name` from `config/profile.yml` → normalize to kebab-case lowercase (e.g. "John Doe" → "john-doe") → `{candidate}`
-14. Write filled HTML to `/tmp/cv-{candidate}-{company}.html`
-15. Execute: `node generate-pdf.mjs /tmp/cv-{candidate}-{company}.html output/cv-{candidate}-{company}-{YYYY-MM-DD}.pdf --format={letter|a4}`
+14. Write filled HTML to `output/cv-{candidate}-{company}-{YYYY-MM-DD}.html`
+15. Execute: `node generate-pdf.mjs output/cv-{candidate}-{company}-{YYYY-MM-DD}.html output/cv-{candidate}-{company}-{YYYY-MM-DD}.pdf --format={letter|a4}`
 16. Report: PDF path, number of pages, keyword coverage %
 
 ## Template
 
-Read `templates/cv-template.html` and fill every `{{PLACEHOLDER}}` with the personalized content from the steps above. Write the result to `/tmp/cv-{candidate}-{company}.html`.
+Read `templates/cv-template.html` and fill every `{{PLACEHOLDER}}` with the personalized content from the steps above. Write the result to `output/cv-{candidate}-{company}-{YYYY-MM-DD}.html`.
 
 - Page width and margins are controlled by `generate-pdf.mjs` via the `--format` flag (A4 default, letter for US/Canada). Do not set inline width on `.page`.
 - `{{PHONE}}` — if `config/profile.yml` has a non-empty `phone`, expand to `<span class="contact-sep">·</span><a href="tel:{phone}">{phone}</a>`; otherwise empty string. **No SVG icons.**
@@ -78,7 +78,7 @@ Examples of legitimate reformulation:
 | `{{SECTION_COMPETENCIES}}` | `Core Competencies` |
 | `{{COMPETENCIES}}` | Dot-separated plain text: `Keyword One · Keyword Two · Keyword Three` (6-8 terms, no HTML tags) |
 | `{{SECTION_EXPERIENCE}}` | `Work Experience` |
-| `{{EXPERIENCE}}` | HTML for each job — **ALWAYS use this exact two-row structure, no exceptions:** `<div class="two-col"><div class="left designation">{Title}</div><div class="right">{Date}</div></div><div class="gap-sm"></div><div class="two-col"><div class="left company">{Company}</div><div class="right">{Location}</div></div><div class="gap-md"></div><ul class="highlights">...</ul><div class="gap-lg"></div>` |
+| `{{EXPERIENCE}}` | HTML for each job — **ALWAYS use this exact two-row structure, no exceptions:** `<div class="two-col"><div class="left designation">{Title}</div><div class="right">{Date}</div></div><div class="gap-sm"></div><div class="two-col"><div class="left company"><a href="{CompanyURL}" target="_blank">{Company}</a></div><div class="right">{Location}</div></div><div class="gap-md"></div><ul class="highlights">...</ul><div class="gap-lg"></div>` |
 | `{{PROJECTS_SECTION}}` | Full `<section>` block for top 3-4 projects, or empty string |
 | `{{SECTION_EDUCATION}}` | `Education` |
 | `{{EDUCATION}}` | Education HTML |

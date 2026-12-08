@@ -108,5 +108,135 @@
     "output_tokens": 21269,
     "duration_ms": 579906,
     "exit_code": 0
+  },
+  {
+    "id": "ce86a995-c5b9-4e98-a862-617de14e76bb",
+    "date": "2026-07-13T05:57:17.193Z",
+    "input_preview": "Product Lead / Principal PM — Superhealth\n\nLocation: Koramangala, Bengaluru (on-site/hybrid)\nType: Full-time\nReports to:",
+    "cost_usd": 0.8478945499999999,
+    "input_tokens": 1804,
+    "output_tokens": 20022,
+    "duration_ms": 459892,
+    "exit_code": 0
+  },
+  {
+    "id": "720b9a94-654b-4093-a15f-b09caa52268b",
+    "date": "2026-07-13T06:00:44.630Z",
+    "input_preview": "CV: Superhealth – Product Lead / Principal PM",
+    "cost_usd": 0.4941587,
+    "input_tokens": 10,
+    "output_tokens": 13572,
+    "duration_ms": 198163,
+    "exit_code": 0
+  },
+  {
+    "id": "4d21b2ad-22a6-441e-828c-68dd4faaf301",
+    "date": "2026-07-23T05:04:51.332Z",
+    "input_preview": "https://jobs.ashbyhq.com/Redesign%20Health/419ce219-0db7-4b7f-8e79-f1386ae42547",
+    "cost_usd": 0.7494152999999999,
+    "input_tokens": 65,
+    "output_tokens": 11972,
+    "duration_ms": 281347,
+    "exit_code": 0
+  },
+  {
+    "id": "f0d2ae49-ad04-4d50-a2a4-774ee7d6de78",
+    "date": "2026-07-23T05:16:29.489Z",
+    "input_preview": "CV: Redesign Health – Director of Platform, India",
+    "cost_usd": 0.42297065,
+    "input_tokens": 11,
+    "output_tokens": 10528,
+    "duration_ms": 198761,
+    "exit_code": 0
+  },
+  {
+    "id": "3ce571cd-7c6e-434c-8593-3e0e42e4cc2e",
+    "date": "2026-08-09T17:44:20.866Z",
+    "input_preview": "Lead Product Manager. Healthcare Financing (MOH) \n\n\nAbout the job\nThe Government Technology Agency (GovTech) is the lead",
+    "cost_usd": 1.5195537000000001,
+    "input_tokens": 1244,
+    "output_tokens": 26794,
+    "duration_ms": 319674,
+    "exit_code": 0
+  },
+  {
+    "id": "fd1893ad-5a04-461b-b50d-452f425dc6f7",
+    "date": "2026-08-09T18:20:04.754Z",
+    "input_preview": "https://job-boards.greenhouse.io/gomotive/jobs/8367361002",
+    "cost_usd": 0.1783304,
+    "input_tokens": 5,
+    "output_tokens": 667,
+    "duration_ms": 12994,
+    "exit_code": 0
+  },
+  {
+    "id": "51e87dd3-b890-4b72-acda-ff8e4aea9e9b",
+    "date": "2026-08-09T18:32:46.154Z",
+    "input_preview": "https://job-boards.greenhouse.io/gomotive/jobs/8367361002\n\nSenior / Staff Product Manager, Financial Products\nIndia - Re",
+    "cost_usd": 1.5280877999999998,
+    "input_tokens": 1836,
+    "output_tokens": 19783,
+    "duration_ms": 275435,
+    "exit_code": 0
+  },
+  {
+    "id": "345e0089-a944-4e05-84bb-479b62bf95b1",
+    "date": "2026-08-20T07:09:08.794Z",
+    "input_preview": "Digital Product Head On-Demand Staffing Platform Location: Dubai, UAE (Group HQ) Reports To: Board / Group Leadership.\n\n",
+    "cost_usd": 1.6522138000000004,
+    "input_tokens": 50,
+    "output_tokens": 25653,
+    "duration_ms": 296876,
+    "exit_code": 0
+  },
+  {
+    "id": "df448c76-0c06-41bf-93a9-fd8ae8e39355",
+    "date": "2026-08-20T07:13:01.969Z",
+    "input_preview": "CV: Confidential (Michael Page client) – Digital Product Head, On-Demand Staffing Platform",
+    "cost_usd": 0.46641889999999997,
+    "input_tokens": 12,
+    "output_tokens": 4124,
+    "duration_ms": 52384,
+    "exit_code": 0
+  },
+  {
+    "id": "83c596ca-2d28-4946-9ffe-2533fcb7037d",
+    "date": "2026-08-20T10:26:23.436Z",
+    "input_preview": "https://jobs.ashbyhq.com/The-Flex/14208275-2663-4bd3-9955-b06db9fc2357",
+    "cost_usd": 1.343668,
+    "input_tokens": 40,
+    "output_tokens": 18692,
+    "duration_ms": 264879,
+    "exit_code": 0
+  },
+  {
+    "id": "0657cd88-b9db-441b-87a9-8e8dbf3f47fe",
+    "date": "2026-08-20T10:32:34.065Z",
+    "input_preview": "https://ukg.eightfold.ai/careers/job/893396054956",
+    "cost_usd": 1.1518249000000003,
+    "input_tokens": 40,
+    "output_tokens": 16723,
+    "duration_ms": 231641,
+    "exit_code": 0
+  },
+  {
+    "id": "549c914a-d167-421d-a872-9457f283fa97",
+    "date": "2026-08-20T10:35:16.836Z",
+    "input_preview": "CV: UKG – Lead Product Manager, Integration & API",
+    "cost_usd": 0.26997970000000004,
+    "input_tokens": 4,
+    "output_tokens": 1035,
+    "duration_ms": 13513,
+    "exit_code": 0
+  },
+  {
+    "id": "61df56ab-3cf7-4d45-960f-ec0ffe03a7b0",
+    "date": "2026-08-20T10:36:28.732Z",
+    "input_preview": "CV: The Flex (Base360.ai venture) – Entrepreneur in Residence (EIR)",
+    "cost_usd": 0.2694422,
+    "input_tokens": 4,
+    "output_tokens": 1066,
+    "duration_ms": 13881,
+    "exit_code": 0
   }
 ]

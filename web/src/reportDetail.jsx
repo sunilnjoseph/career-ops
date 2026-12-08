@@ -38,13 +38,21 @@ function ScorePill({ score }) {
   )
 }
 
+const EXT_STYLE = {
+  PDF:  { color: '#dc2626', background: '#fee2e2' },
+  HTML: { color: '#0284c7', background: '#e0f2fe' },
+  TEX:  { color: '#7c3aed', background: '#ede9fe' },
+}
+
 export default function ReportDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [report, setReport] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [cvJob, setCvJob] = useState(null) // { status: 'running'|'done'|'error', lines: [], pdfFile: null, usage: null }
+  const [cvJob, setCvJob] = useState(null) // { status: 'running'|'done'|'error', lines: [], pdfFile: null, htmlFile: null, usage: null }
+  const [matchedResumes, setMatchedResumes] = useState([])
+  const [overrideReason, setOverrideReason] = useState('')
 
   useEffect(() => {
     fetch(`/api/reports/${id}`)
@@ -53,12 +61,28 @@ export default function ReportDetail() {
       .catch(err => { setError(err.message); setLoading(false) })
   }, [id])
 
-  const generateCV = async () => {
-    setCvJob({ status: 'running', lines: [], pdfFile: null })
+  // Load resumes that belong to this report
+  useEffect(() => {
+    fetch('/api/resumes')
+      .then(r => r.json())
+      .then(data => setMatchedResumes((data || []).filter(r => r.report_id === id)))
+      .catch(() => {})
+  }, [id])
+
+  const generateCV = async (reason) => {
+    setCvJob({ status: 'running', lines: [], pdfFile: null, htmlFile: null })
     let jobId
     try {
-      const resp = await fetch(`/api/reports/${id}/generate-cv`, { method: 'POST' })
-      if (!resp.ok) throw new Error(await resp.text())
+      const resp = await fetch(`/api/reports/${id}/generate-cv`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(reason ? { overrideReason: reason } : {}),
+      })
+      if (!resp.ok) {
+        let msg = `HTTP ${resp.status}`
+        try { msg = (await resp.json()).error || msg } catch { /* body wasn't JSON */ }
+        throw new Error(msg)
+      }
       ;({ jobId } = await resp.json())
     } catch (err) {
       setCvJob({ status: 'error', lines: [`Error: ${err.message}`], pdfFile: null })
@@ -72,9 +96,16 @@ export default function ReportDetail() {
         es.close()
         setCvJob(prev => {
           const allText = prev.lines.join('')
-          const match = allText.match(/output\/(cv-[^\s'"]+\.pdf)/)
-          return { ...prev, status: data.exitCode === 0 ? 'done' : 'error', pdfFile: match?.[1] ?? null }
+          const pdfMatch = allText.match(/output\/(cv-[^\s'"]+\.pdf)/)
+          const pdfFile = pdfMatch?.[1] ?? null
+          const htmlFile = pdfFile ? pdfFile.replace(/\.pdf$/, '.html') : null
+          return { ...prev, status: data.exitCode === 0 ? 'done' : 'error', pdfFile, htmlFile }
         })
+        // Refresh matched resumes so newly generated files appear in sidebar
+        fetch('/api/resumes')
+          .then(r => r.json())
+          .then(all => setMatchedResumes((all || []).filter(r => r.report_id === id)))
+          .catch(() => {})
       } else if (data.type === 'usage') {
         setCvJob(prev => ({ ...prev, usage: { cost: data.cost_usd, tokensIn: data.input_tokens, tokensOut: data.output_tokens } }))
       } else if (data.type === 'out' || data.type === 'err') {
@@ -170,18 +201,88 @@ export default function ReportDetail() {
               </dl>
             </div>
 
-            {/* Generate CV */}
+            {/* Resumes */}
             <div style={{ background: '#fff', border: '1px solid #eaeaea', borderRadius: '8px', padding: '20px' }}>
               <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#374151', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Resume
               </h3>
-              {(!cvJob || cvJob.status === 'error') && (
+
+              {/* Existing matched resumes */}
+              {matchedResumes.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '14px' }}>
+                  {matchedResumes.map(r => {
+                    const extStyle = EXT_STYLE[r.ext] || { color: '#374151', background: '#f3f4f6' }
+                    return (
+                      <div key={r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                          <span style={{ flexShrink: 0, padding: '1px 5px', borderRadius: '3px', fontSize: '10px', fontWeight: 700, letterSpacing: '0.04em', color: extStyle.color, background: extStyle.background }}>
+                            {r.ext}
+                          </span>
+                          <span style={{ fontSize: '11px', color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {r.name}
+                          </span>
+                        </div>
+                        {r.ext === 'HTML' ? (
+                          <button
+                            onClick={() => navigate(`/resume/${encodeURIComponent(r.name)}`)}
+                            style={{ flexShrink: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: '12px', color: '#0070f3', fontWeight: 500 }}
+                          >
+                            Edit →
+                          </button>
+                        ) : (
+                          <a
+                            href={`/api/preview/${encodeURIComponent(r.name)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ flexShrink: 0, fontSize: '12px', color: '#0070f3', textDecoration: 'none', fontWeight: 500 }}
+                          >
+                            View ↗
+                          </a>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
+              {(!cvJob || cvJob.status === 'error') && report.score != null && report.score < 4.0 && (
+                <div style={{ marginBottom: '10px', padding: '10px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px' }}>
+                  <p style={{ fontSize: '12px', color: '#b91c1c', fontWeight: 600, marginBottom: '4px' }}>
+                    Score {report.score}/5 — below the 4.0 threshold
+                  </p>
+                  <p style={{ fontSize: '11px', color: '#7f1d1d', marginBottom: '8px' }}>
+                    A reason is required to generate a CV for this report.
+                  </p>
+                  <textarea
+                    value={overrideReason}
+                    onChange={e => setOverrideReason(e.target.value)}
+                    placeholder="Why generate anyway? (e.g. equity upside, optionality, exploring the space)"
+                    rows={2}
+                    disabled={cvJob?.status === 'running'}
+                    style={{ width: '100%', fontSize: '12px', padding: '6px', border: '1px solid #fca5a5', borderRadius: '4px', marginBottom: '8px', resize: 'vertical', fontFamily: 'inherit', boxSizing: 'border-box' }}
+                  />
+                  <button
+                    onClick={() => generateCV(overrideReason.trim())}
+                    disabled={cvJob?.status === 'running' || !overrideReason.trim()}
+                    style={{
+                      width: '100%', padding: '8px 12px', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 500,
+                      background: overrideReason.trim() ? '#b91c1c' : '#e5e7eb',
+                      color: overrideReason.trim() ? '#fff' : '#9ca3af',
+                      cursor: overrideReason.trim() ? 'pointer' : 'not-allowed',
+                    }}
+                  >
+                    Generate anyway
+                  </button>
+                </div>
+              )}
+
+              {(!cvJob || cvJob.status === 'error') && !(report.score != null && report.score < 4.0) && (
                 <button
-                  onClick={generateCV}
+                  onClick={() => generateCV()}
                   disabled={cvJob?.status === 'running'}
                   style={{ width: '100%', padding: '8px 12px', background: '#111', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}
                 >
-                  Generate CV
+                  {matchedResumes.length > 0 ? 'Regenerate CV' : 'Generate CV'}
                 </button>
               )}
               {cvJob?.status === 'error' && (
@@ -194,16 +295,6 @@ export default function ReportDetail() {
                 <pre style={{ marginTop: '8px', fontSize: '10px', color: '#374151', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '4px', padding: '8px', maxHeight: '160px', overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                   {cvJob.lines.join('')}
                 </pre>
-              )}
-              {cvJob?.status === 'done' && cvJob.pdfFile && (
-                <a
-                  href={`/api/preview/${encodeURIComponent(cvJob.pdfFile)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{ display: 'block', marginTop: '10px', fontSize: '13px', color: '#0070f3', textDecoration: 'none', fontWeight: 500 }}
-                >
-                  View PDF ↗
-                </a>
               )}
               {cvJob?.status === 'done' && !cvJob.pdfFile && (
                 <p style={{ marginTop: '8px', fontSize: '12px', color: '#6b7280' }}>Done — check the Resumes tab.</p>

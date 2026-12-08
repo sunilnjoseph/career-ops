@@ -101,6 +101,28 @@ This file accumulates your best interview stories over time. Each evaluation (Bl
 
 ---
 
+### [Healthcare Ops] Hospital Stakeholder Alignment — PlanMyRounds Clinical Discovery
+**Source:** Report #009 — Superhealth — Product Lead / Principal PM
+**S (Situation):** Doctors, department heads, and hospital administrators all had different — and sometimes conflicting — definitions of "good" scheduling. Doctors wanted fairness and burnout prevention; admins wanted coverage and compliance; department heads wanted predictability.
+**T (Task):** Align all three stakeholder groups on a single scheduling model without forcing any one group's priorities onto the others.
+**A (Action):** Ran structured discovery sessions per stakeholder type (separate conversations, not joint workshops). Built a constraint model that represented each group's requirements as parameters — not trade-offs. Every constraint was weighted and ranked collaboratively.
+**R (Result):** Scheduling engine adopted by all three stakeholder types without modification. No group felt their needs were overridden. CMC Vellore onboarded and live.
+**Reflection:** Never assume doctors and admins want the same thing — they optimize for different outcomes. Map conflicts early and bake them into the constraint model, not the UI. Product decisions made in joint workshops tend to collapse to the loudest voice; separate discovery surfaces the real priorities.
+**Best for questions about:** "Tell me about partnering with clinical leadership," "How do you align stakeholders with conflicting priorities," "How do you build for non-technical users in a complex domain," "Tell me about working in a regulated or high-stakes environment"
+
+---
+
+### [AI in Healthcare] Evaluating Clinical AI Adjacencies — PlanMyRounds
+**Source:** Report #009 — Superhealth — Product Lead / Principal PM
+**S (Situation):** With scheduling live at 10+ hospitals, five adjacent AI opportunities were all clearly real: clinical scribe automation, ICU device connectivity (Capsule-style), HL7/FHIR/EHR integration, MRCOG exam prep, and a full hospital OS layer. Each had meaningful market potential.
+**T (Task):** Decide which to build vs. partner vs. defer — with patient safety as a hard constraint on every decision.
+**A (Action):** Evaluated each against four criteria: implementation effort, market size, risk to patient if the AI fails, and reversibility of a bad decision. Clinical scribe = build (low patient risk, high leverage); ICU connectivity = partner (hardware dependency, high patient risk); EHR = integrate via HL7/FHIR (standard protocol, low risk); MRCOG prep = separate product, separate market; hospital OS = long-term roadmap, not a wedge.
+**R (Result):** Clear prioritization framework that the team could use without re-litigating every decision. No wasted engineering cycles on high-risk adjacencies.
+**Reflection:** In healthcare, "can AI do this" is the wrong question. The right question is: "what happens when it's wrong, and can a human catch it in time?" That answer should drive architecture — not be added as a footnote after the system is built. Reversibility and human-in-the-loop are non-negotiable for anything in the clinical workflow.
+**Best for questions about:** "How do you evaluate AI for clinical or high-stakes settings," "Tell me about a prioritization framework you built," "How do you balance innovation with patient safety," "What's your approach to build vs. partner vs. buy"
+
+---
+
 ### [Feedback Loop] Enterprise Agent Failure Triage — Xalts Fortune 500 SLA
 **Source:** Report #001 — Jupiter — Director of Product (AI)
 **S (Situation):** Post-launch agent failures in live Fortune 500 workflows were surfacing without a clear triage process, creating risk of client escalation.
@@ -109,3 +131,14 @@ This file accumulates your best interview stories over time. Each evaluation (Bl
 **R (Result):** Zero client escalations to leadership after the feedback loop was established. Client confidence strengthened.
 **Reflection:** Real-time feedback from enterprise clients is achievable, but requires a dedicated failure surface and a PM who owns triage personally — not just monitors a dashboard.
 **Best for questions about:** "How do you handle production issues," "How do you maintain client trust," "Tell me about a time you moved fast to fix a problem"
+
+---
+
+### [GTM Design] Kiki — Building Vendor Onboarding and Category Strategy from Zero
+**Source:** Report #013 — Confidential (Michael Page) — Digital Product Head, On-Demand Staffing Platform
+**S (Situation):** Entered a fragmented $50B+ celebrations market with no existing playbook for vendor acquisition or category structure.
+**T (Task):** Design the minimum GTM motion (vendor onboarding, category strategy, customer acquisition) to launch a two-sided marketplace.
+**A (Action):** Built vendor onboarding flow, defined initial category set, ran early customer acquisition experiments, and identified gifting/registry as the sharper wedge than general event services.
+**R (Result):** Registry wedge scaled to ₹20L/month GMV; broader event-services revenue reached ₹2L/month.
+**Reflection:** Should have tested the registry wedge before investing in broader event-services infrastructure — the narrower product found product-market fit faster than the wider one.
+**Best for questions about:** "How do you scope GTM resourcing for a new product," "Tell me about finding the right wedge," "Tell me about a two-sided marketplace you built"

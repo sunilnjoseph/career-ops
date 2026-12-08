@@ -92,16 +92,27 @@ export default function Resumes() {
                       </span>
                     </td>
                     <td style={{ padding: '14px 16px' }}>
-                      <a
-                        href={`/api/preview/${encodeURIComponent(r.name)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{ fontWeight: 500, color: '#111', textDecoration: 'none' }}
-                        onMouseEnter={e => { e.currentTarget.style.textDecoration = 'underline' }}
-                        onMouseLeave={e => { e.currentTarget.style.textDecoration = 'none' }}
-                      >
-                        {r.name}
-                      </a>
+                      {r.ext === 'HTML' ? (
+                        <button
+                          onClick={() => navigate(`/resume/${encodeURIComponent(r.name)}`)}
+                          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 500, color: '#111', fontSize: '13px', textAlign: 'left' }}
+                          onMouseEnter={e => { e.currentTarget.style.textDecoration = 'underline' }}
+                          onMouseLeave={e => { e.currentTarget.style.textDecoration = 'none' }}
+                        >
+                          {r.name}
+                        </button>
+                      ) : (
+                        <a
+                          href={`/api/preview/${encodeURIComponent(r.name)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{ fontWeight: 500, color: '#111', textDecoration: 'none' }}
+                          onMouseEnter={e => { e.currentTarget.style.textDecoration = 'underline' }}
+                          onMouseLeave={e => { e.currentTarget.style.textDecoration = 'none' }}
+                        >
+                          {r.name}
+                        </a>
+                      )}
                     </td>
                     <td style={{ padding: '14px 16px' }}>
                       {r.company && r.report_id ? (

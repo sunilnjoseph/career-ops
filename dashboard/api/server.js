@@ -104,7 +104,7 @@ function parseApplicationsTable(raw) {
 
 // Pull key metadata fields out of a report markdown file.
 function extractReportMeta(markdown) {
-  const meta = { score: null, url: null, legitimacy: null, company: null, role: null, tldr: null, archetype: null }
+  const meta = { score: null, url: null, legitimacy: null, company: null, role: null, tldr: null, archetype: null, pdf: null }
 
   // H1: "# Evaluation: Company — Role"
   const titleMatch = markdown.match(/^#\s+Evaluation:\s+(.+?)\s+[—–-]+\s+(.+)$/m)
@@ -124,6 +124,10 @@ function extractReportMeta(markdown) {
   // **Legitimacy:** Tier-1
   const legitMatch = markdown.match(/\*\*Legitimacy:\*\*\s*(.+)/)
   if (legitMatch) meta.legitimacy = legitMatch[1].trim()
+
+  // **PDF:** output/cv-sunil-nakka-company-2026-01-01.pdf
+  const pdfMatch = markdown.match(/\*\*PDF:\*\*\s*(\S+)/)
+  if (pdfMatch) meta.pdf = pdfMatch[1].trim()
 
   // Machine Summary YAML block
   const machineMatch = markdown.match(/##\s+Machine Summary[\s\S]*?```ya?ml\s*([\s\S]*?)```/)
@@ -330,6 +334,33 @@ app.get('/api/resumes', async (req, res) => {
     apps = parseApplicationsTable(appsRaw)
   } catch { /* ignore */ }
 
+  // Primary match: each report's own **PDF:** header names its resume file
+  // explicitly, so read every report and index its declared filename (in all
+  // extensions) → report id. This is authoritative and survives cases where
+  // the applications.md company name (e.g. a redacted "Confidential (Recruiter)")
+  // diverges from the slug baked into the resume filename.
+  const filenameToReportId = {}
+  const reportIdToCompany = {}
+  try {
+    const reportFiles = await fs.readdir(path.join(repo, 'reports'))
+    for (const rf of reportFiles) {
+      if (!rf.endsWith('.md')) continue
+      const rid = rf.replace(/\.md$/, '')
+      try {
+        const rraw = await fs.readFile(path.join(repo, 'reports', rf), 'utf8')
+        const rmeta = extractReportMeta(rraw)
+        if (rmeta.company) reportIdToCompany[rid] = rmeta.company
+        if (rmeta.pdf) {
+          const base = path.basename(rmeta.pdf).toLowerCase()
+          const stem = base.replace(/\.[^.]+$/, '')
+          for (const ext of ['.pdf', '.html', '.tex']) {
+            filenameToReportId[`${stem}${ext}`] = rid
+          }
+        }
+      } catch { /* skip unreadable report */ }
+    }
+  } catch { /* ignore */ }
+
   try {
     const entries = await fs.readdir(folder, { withFileTypes: true })
     const resumes = []
@@ -339,15 +370,20 @@ app.get('/api/resumes', async (req, res) => {
       if (!['.pdf', '.html', '.tex'].includes(ext)) continue
       const filePath = path.join(folder, entry.name)
       const stat = await fs.stat(filePath)
-
-      // Match resume to an application by company slug present in filename
       const nameLower = entry.name.toLowerCase()
-      let matchedApp = null
-      for (const app of apps) {
-        const slug = app.company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-        if (slug && nameLower.includes(slug)) {
-          matchedApp = app
-          break
+
+      let reportId = filenameToReportId[nameLower] || null
+      let company = reportId ? (reportIdToCompany[reportId] || null) : null
+
+      // Fallback: match resume to an application by company slug in filename
+      if (!reportId) {
+        for (const app of apps) {
+          const slug = app.company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+          if (slug && nameLower.includes(slug)) {
+            reportId = app.report_id || null
+            company = app.company || null
+            break
+          }
         }
       }
 
@@ -357,8 +393,8 @@ app.get('/api/resumes', async (req, res) => {
         ext: ext.slice(1).toUpperCase(),
         size: stat.size,
         modified: stat.mtime.toISOString(),
-        company: matchedApp?.company || null,
-        report_id: matchedApp?.report_id || null,
+        company,
+        report_id: reportId,
       })
     }
     resumes.sort((a, b) => (b.modified > a.modified ? 1 : -1))
@@ -393,6 +429,70 @@ app.get('/api/preview/:filename', async (req, res) => {
   } catch {
     res.status(404).json({ error: 'File not found' })
   }
+})
+
+// ── Resume editing ────────────────────────────────────────────────────────────
+
+app.get('/api/resumes/:filename/content', async (req, res) => {
+  const repo = await getRepoRoot()
+  const filename = path.basename(req.params.filename)
+  if (!filename.endsWith('.html')) return res.status(400).json({ error: 'only .html files are editable' })
+  const filePath = path.join(repo, 'output', filename)
+  try {
+    const content = await fs.readFile(filePath, 'utf8')
+    const stat = await fs.stat(filePath)
+    return res.json({ content, filename, size: stat.size, modified: stat.mtime.toISOString() })
+  } catch {
+    return res.status(404).json({ error: 'File not found' })
+  }
+})
+
+app.put('/api/resumes/:filename/content', async (req, res) => {
+  const repo = await getRepoRoot()
+  const filename = path.basename(req.params.filename)
+  if (!filename.endsWith('.html')) return res.status(400).json({ error: 'only .html files are editable' })
+  const { content } = req.body
+  if (typeof content !== 'string') return res.status(400).json({ error: 'content required' })
+  const filePath = path.join(repo, 'output', filename)
+  try { await fs.access(filePath) } catch { return res.status(404).json({ error: 'File not found' }) }
+  try {
+    await fs.writeFile(filePath, content, 'utf8')
+    return res.json({ ok: true })
+  } catch (err) {
+    return res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/resumes/:filename/export-pdf', async (req, res) => {
+  const repo = await getRepoRoot()
+  const filename = path.basename(req.params.filename)
+  if (!filename.endsWith('.html')) return res.status(400).json({ error: 'only .html files are exportable' })
+  const htmlPath = path.join(repo, 'output', filename)
+  const pdfFilename = filename.replace(/\.html$/, '.pdf')
+  try { await fs.access(htmlPath) } catch { return res.status(404).json({ error: 'HTML file not found' }) }
+
+  const jobId = randomUUID()
+  const lines = []
+  const proc = spawn('node', ['generate-pdf.mjs', `output/${filename}`, `output/${pdfFilename}`], {
+    cwd: repo,
+    env: { ...process.env },
+  })
+  const job = { lines, done: false, exitCode: null, proc, startedAt: Date.now(), usageData: null }
+  jobs.set(jobId, job)
+  proc.stdout.on('data', chunk => lines.push({ type: 'out', text: chunk.toString() }))
+  proc.stderr.on('data', chunk => lines.push({ type: 'err', text: chunk.toString() }))
+  proc.on('close', code => {
+    job.done = true
+    job.exitCode = code
+    lines.push({ type: 'done', exitCode: code, pdfFile: pdfFilename })
+  })
+  proc.on('error', err => {
+    job.done = true
+    job.exitCode = 1
+    lines.push({ type: 'err', text: `Failed: ${err.message}\n` })
+    lines.push({ type: 'done', exitCode: 1 })
+  })
+  return res.json({ jobId, pdfFile: pdfFilename })
 })
 
 // ── CV save ──────────────────────────────────────────────────────────────────
@@ -568,6 +668,14 @@ app.post('/api/reports/:id/generate-cv', async (req, res) => {
     return res.status(404).json({ error: 'report not found' })
   }
 
+  // Below the 4.0/5 ethical-use threshold (CLAUDE.md), generation only proceeds
+  // with an explicit, stated override reason from the user — this headless job
+  // has no stdin, so it cannot ask and wait the way an interactive session can.
+  const overrideReason = typeof req.body?.overrideReason === 'string' ? req.body.overrideReason.trim() : ''
+  if (meta.score != null && meta.score < 4.0 && !overrideReason) {
+    return res.status(400).json({ error: 'Score is below 4.0/5 — an override reason is required to generate a CV for this report.' })
+  }
+
   const promptLines = [
     `Generate a tailored PDF resume. Follow these steps in order:`,
     ``,
@@ -579,6 +687,9 @@ app.post('/api/reports/:id/generate-cv', async (req, res) => {
     ``,
     `Role context: ${meta.company} — ${meta.role}`,
     meta.url ? `Job URL: ${meta.url}` : null,
+    overrideReason
+      ? `\nThis report scored ${meta.score}/5, below the 4.0 ethical-use threshold. The user has already reviewed the report and explicitly authorized generation anyway. Stated reason: "${overrideReason}". Proceed directly with generation — do not ask for confirmation again, and do not re-litigate the override decision.`
+      : null,
     ``,
     `CRITICAL: Do NOT generate HTML from scratch. You MUST read templates/cv-template.html and fill its {{PLACEHOLDER}} tokens. The output must use Georgia serif font and the clean black-and-white style defined in that template.`,
   ].filter(l => l !== null).join('\n')
