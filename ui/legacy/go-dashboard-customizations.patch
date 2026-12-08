@@ -1,0 +1,1635 @@
+diff --git a/dashboard/go.mod b/dashboard/go.mod
+index d713d7e..8d276f9 100644
+--- a/dashboard/go.mod
++++ b/dashboard/go.mod
+@@ -27,4 +27,5 @@ require (
+ 	github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e // indirect
+ 	golang.org/x/sys v0.38.0 // indirect
+ 	golang.org/x/text v0.3.8 // indirect
++	gopkg.in/yaml.v3 v3.0.1 // indirect
+ )
+diff --git a/dashboard/go.sum b/dashboard/go.sum
+index 5752edd..b871507 100644
+--- a/dashboard/go.sum
++++ b/dashboard/go.sum
+@@ -48,3 +48,6 @@ golang.org/x/sys v0.38.0 h1:3yZWxaJjBmCWXqhN1qh02AkOnCQ1poK6oF+a7xWL6Gc=
+ golang.org/x/sys v0.38.0/go.mod h1:OgkHotnGiDImocRcuBABYBEXf8A9a87e/uXjp9XT3ks=
+ golang.org/x/text v0.3.8 h1:nAL+RVCQ9uMn3vJZbV+MRnydTJFPf8qqY42YiA6MrqY=
+ golang.org/x/text v0.3.8/go.mod h1:E6s5w1FMmriuDzIBO73fBruAKo1PCIq6d2Q6DHfQ8WQ=
++gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
++gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
++gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
+diff --git a/dashboard/internal/data/portals.go b/dashboard/internal/data/portals.go
+new file mode 100644
+index 0000000..845bf06
+--- /dev/null
++++ b/dashboard/internal/data/portals.go
+@@ -0,0 +1,81 @@
++package data
++
++import (
++	"os"
++	"path/filepath"
++	"strings"
++
++	"github.com/santifer/career-ops/dashboard/internal/model"
++	"gopkg.in/yaml.v3"
++)
++
++// ParsePortals reads and parses portals.yml from the career-ops root.
++func ParsePortals(careerOpsPath string) (*model.PortalsConfig, error) {
++	path := filepath.Join(careerOpsPath, "portals.yml")
++	content, err := os.ReadFile(path)
++	if err != nil {
++		return nil, err
++	}
++	var cfg model.PortalsConfig
++	if err := yaml.Unmarshal(content, &cfg); err != nil {
++		return nil, err
++	}
++	return &cfg, nil
++}
++
++// PortalsPath returns the absolute path to portals.yml.
++func PortalsPath(careerOpsPath string) string {
++	return filepath.Join(careerOpsPath, "portals.yml")
++}
++
++// ToggleEnabled flips the `enabled:` field for the named list item in portals.yml
++// using targeted text replacement so comments and formatting are preserved.
++func ToggleEnabled(careerOpsPath, blockName string) error {
++	path := PortalsPath(careerOpsPath)
++	raw, err := os.ReadFile(path)
++	if err != nil {
++		return err
++	}
++	lines := strings.Split(string(raw), "\n")
++
++	// Each list item starts with "  - name: <blockName>".
++	nameMarker := "  - name: " + blockName
++	inBlock := false
++
++	for i, line := range lines {
++		stripped := strings.TrimRight(line, " \t")
++
++		// Block start: the exact name marker line.
++		if stripped == nameMarker {
++			inBlock = true
++			continue
++		}
++
++		if !inBlock {
++			continue
++		}
++
++		// A new list item at the same indentation level ends the block.
++		if strings.HasPrefix(line, "  - ") {
++			break
++		}
++
++		// A non-indented, non-comment, non-blank line signals a new YAML section.
++		if len(line) > 0 && line[0] != ' ' && line[0] != '#' {
++			break
++		}
++
++		trimmed := strings.TrimSpace(line)
++		if trimmed == "enabled: true" || trimmed == "enabled: false" {
++			indent := len(line) - len(strings.TrimLeft(line, " "))
++			prefix := strings.Repeat(" ", indent)
++			if trimmed == "enabled: true" {
++				lines[i] = prefix + "enabled: false"
++			} else {
++				lines[i] = prefix + "enabled: true"
++			}
++			return os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0644)
++		}
++	}
++	return nil
++}
+diff --git a/dashboard/internal/model/portals.go b/dashboard/internal/model/portals.go
+new file mode 100644
+index 0000000..5ae114b
+--- /dev/null
++++ b/dashboard/internal/model/portals.go
+@@ -0,0 +1,41 @@
++package model
++
++// TitleFilter holds keyword lists for job title matching.
++type TitleFilter struct {
++	Positive       []string `yaml:"positive"`
++	Negative       []string `yaml:"negative"`
++	SeniorityBoost []string `yaml:"seniority_boost"`
++}
++
++// TrackedCompany is one entry in portals.yml tracked_companies.
++type TrackedCompany struct {
++	Name       string `yaml:"name"`
++	CareersURL string `yaml:"careers_url"`
++	API        string `yaml:"api"`
++	ScanMethod string `yaml:"scan_method"`
++	ScanQuery  string `yaml:"scan_query"`
++	Notes      string `yaml:"notes"`
++	Enabled    bool   `yaml:"enabled"`
++}
++
++// SearchQuery is one entry in portals.yml search_queries.
++type SearchQuery struct {
++	Name    string `yaml:"name"`
++	Query   string `yaml:"query"`
++	Enabled bool   `yaml:"enabled"`
++}
++
++// LocationFilter holds location allow/block lists.
++type LocationFilter struct {
++	AlwaysAllow []string `yaml:"always_allow"`
++	Allow       []string `yaml:"allow"`
++	Block       []string `yaml:"block"`
++}
++
++// PortalsConfig is the parsed representation of portals.yml.
++type PortalsConfig struct {
++	TitleFilter      TitleFilter      `yaml:"title_filter"`
++	TrackedCompanies []TrackedCompany `yaml:"tracked_companies"`
++	SearchQueries    []SearchQuery    `yaml:"search_queries"`
++	LocationFilter   *LocationFilter  `yaml:"location_filter"`
++}
+diff --git a/dashboard/internal/ui/screens/pipeline.go b/dashboard/internal/ui/screens/pipeline.go
+index f667c4d..7ec632f 100644
+--- a/dashboard/internal/ui/screens/pipeline.go
++++ b/dashboard/internal/ui/screens/pipeline.go
+@@ -138,6 +138,12 @@ func NewPipelineModel(t theme.Theme, apps []model.CareerApplication, metrics mod
+ 	return m
+ }
+ 
++// IsInInputMode reports whether the pipeline is currently capturing text input
++// (search bar or status picker). Used by the app layer to suppress global nav shortcuts.
++func (m PipelineModel) IsInInputMode() bool {
++	return m.searchInput || m.statusPicker
++}
++
+ // Init implements tea.Model.
+ func (m PipelineModel) Init() tea.Cmd {
+ 	return nil
+@@ -1036,6 +1042,7 @@ func (m PipelineModel) renderHelp() string {
+ 		keyStyle.Render("c") + descStyle.Render(" change  ") +
+ 		keyStyle.Render("v") + descStyle.Render(" view  ") +
+ 		keyStyle.Render("p") + descStyle.Render(" progress  ") +
++		keyStyle.Render("1-4") + descStyle.Render(" section  ") +
+ 		keyStyle.Render("q") + descStyle.Render(" quit")
+ 
+ 	gap := m.width - lipgloss.Width(keys) - lipgloss.Width(brand) - 2
+diff --git a/dashboard/internal/ui/screens/resumes.go b/dashboard/internal/ui/screens/resumes.go
+new file mode 100644
+index 0000000..ca79fd4
+--- /dev/null
++++ b/dashboard/internal/ui/screens/resumes.go
+@@ -0,0 +1,249 @@
++package screens
++
++import (
++	"fmt"
++	"os"
++	"path/filepath"
++	"sort"
++	"strings"
++	"time"
++
++	tea "github.com/charmbracelet/bubbletea"
++	"github.com/charmbracelet/lipgloss"
++
++	"github.com/santifer/career-ops/dashboard/internal/theme"
++)
++
++// ResumeOpenMsg is emitted when a resume file should be opened in the system viewer.
++type ResumeOpenMsg struct {
++	Path string
++}
++
++type resumeFile struct {
++	Name    string
++	Path    string
++	ModTime time.Time
++	Size    int64
++}
++
++// ResumesModel lists generated CV/resume files from the output/ directory.
++type ResumesModel struct {
++	files    []resumeFile
++	cursor   int
++	width    int
++	height   int
++	theme    theme.Theme
++	rootPath string
++}
++
++// NewResumesModel creates a new resumes screen.
++func NewResumesModel(t theme.Theme, rootPath string, width, height int) ResumesModel {
++	m := ResumesModel{
++		theme:    t,
++		rootPath: rootPath,
++		width:    width,
++		height:   height,
++	}
++	m.reload()
++	return m
++}
++
++func (m *ResumesModel) Reload() {
++	m.reload()
++}
++
++func (m *ResumesModel) reload() {
++	outputPath := filepath.Join(m.rootPath, "output")
++	entries, err := os.ReadDir(outputPath)
++	if err != nil {
++		m.files = nil
++		return
++	}
++	var files []resumeFile
++	for _, e := range entries {
++		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
++			continue
++		}
++		ext := strings.ToLower(filepath.Ext(e.Name()))
++		if ext != ".pdf" && ext != ".html" && ext != ".tex" {
++			continue
++		}
++		info, err := e.Info()
++		if err != nil {
++			continue
++		}
++		files = append(files, resumeFile{
++			Name:    e.Name(),
++			Path:    filepath.Join(outputPath, e.Name()),
++			ModTime: info.ModTime(),
++			Size:    info.Size(),
++		})
++	}
++	sort.Slice(files, func(i, j int) bool {
++		return files[i].ModTime.After(files[j].ModTime)
++	})
++	m.files = files
++	if m.cursor >= len(m.files) && len(m.files) > 0 {
++		m.cursor = len(m.files) - 1
++	}
++}
++
++// Resize updates dimensions.
++func (m *ResumesModel) Resize(width, height int) {
++	m.width = width
++	m.height = height
++}
++
++// Init implements tea.Model.
++func (m ResumesModel) Init() tea.Cmd { return nil }
++
++// Update handles input for the resumes screen.
++func (m ResumesModel) Update(msg tea.Msg) (ResumesModel, tea.Cmd) {
++	switch msg := msg.(type) {
++	case tea.KeyMsg:
++		switch msg.String() {
++		case "down", "j":
++			if m.cursor < len(m.files)-1 {
++				m.cursor++
++			}
++		case "up", "k":
++			if m.cursor > 0 {
++				m.cursor--
++			}
++		case "g":
++			m.cursor = 0
++		case "G":
++			if len(m.files) > 0 {
++				m.cursor = len(m.files) - 1
++			}
++		case "enter":
++			if m.cursor < len(m.files) {
++				path := m.files[m.cursor].Path
++				return m, func() tea.Msg { return ResumeOpenMsg{Path: path} }
++			}
++		case "r":
++			m.reload()
++		}
++	}
++	return m, nil
++}
++
++// View renders the resumes screen.
++func (m ResumesModel) View() string {
++	header := m.renderHeader()
++	body := m.renderBody()
++	help := m.renderHelp()
++	return lipgloss.JoinVertical(lipgloss.Left, header, body, help)
++}
++
++func (m ResumesModel) renderHeader() string {
++	style := lipgloss.NewStyle().
++		Bold(true).
++		Foreground(m.theme.Text).
++		Background(m.theme.Surface).
++		Width(m.width).
++		Padding(0, 2)
++
++	title := lipgloss.NewStyle().Bold(true).Foreground(m.theme.Green).Render("RESUMES")
++	info := lipgloss.NewStyle().Foreground(m.theme.Subtext).Render(fmt.Sprintf("%d files in output/", len(m.files)))
++
++	gap := m.width - lipgloss.Width(title) - lipgloss.Width(info) - 4
++	if gap < 1 {
++		gap = 1
++	}
++	return style.Render(title + strings.Repeat(" ", gap) + info)
++}
++
++func (m ResumesModel) renderBody() string {
++	padStyle := lipgloss.NewStyle().Padding(0, 2)
++
++	if len(m.files) == 0 {
++		dimStyle := lipgloss.NewStyle().Foreground(m.theme.Subtext)
++		empty := lipgloss.NewStyle().Padding(2, 2).Render(
++			dimStyle.Render("No resumes found in output/\n\n") +
++				lipgloss.NewStyle().Foreground(m.theme.Overlay).Render("Run /career-ops pdf to generate one."),
++		)
++		return empty
++	}
++
++	extW := 5
++	dateW := 10
++	sizeW := 7
++
++	var lines []string
++	for i, f := range m.files {
++		selected := i == m.cursor
++
++		ext := strings.ToUpper(strings.TrimPrefix(filepath.Ext(f.Name), "."))
++		baseName := strings.TrimSuffix(f.Name, filepath.Ext(f.Name))
++		date := f.ModTime.Format("2006-01-02")
++		size := formatResumeSize(f.Size)
++
++		nameW := m.width - extW - dateW - sizeW - 18
++		if nameW < 20 {
++			nameW = 20
++		}
++
++		extStyle := lipgloss.NewStyle().Foreground(m.theme.Blue).Width(extW).Bold(true)
++		nameStyle := lipgloss.NewStyle().Foreground(m.theme.Text).Width(nameW)
++		dateStyle := lipgloss.NewStyle().Foreground(m.theme.Subtext).Width(dateW)
++		sizeStyle := lipgloss.NewStyle().Foreground(m.theme.Overlay).Width(sizeW)
++
++		line := extStyle.Render(ext) + "  " +
++			nameStyle.Render(truncateRunes(baseName, nameW)) + "  " +
++			dateStyle.Render(date) + "  " +
++			sizeStyle.Render(size)
++
++		if selected {
++			selStyle := lipgloss.NewStyle().
++				Background(m.theme.Overlay).
++				Width(m.width - 4)
++			lines = append(lines, padStyle.Render(selStyle.Render(" "+line)))
++		} else {
++			lines = append(lines, padStyle.Render(" "+line))
++		}
++	}
++
++	availH := m.height - 4
++	if availH < 1 {
++		availH = 1
++	}
++	if len(lines) > availH {
++		lines = lines[:availH]
++	}
++
++	return strings.Join(lines, "\n")
++}
++
++func (m ResumesModel) renderHelp() string {
++	style := lipgloss.NewStyle().
++		Foreground(m.theme.Subtext).
++		Background(m.theme.Surface).
++		Width(m.width).
++		Padding(0, 1)
++
++	keyStyle := lipgloss.NewStyle().Bold(true).Foreground(m.theme.Text)
++	descStyle := lipgloss.NewStyle().Foreground(m.theme.Subtext)
++	brand := lipgloss.NewStyle().Foreground(m.theme.Overlay).Render("career-ops")
++
++	keys := keyStyle.Render("↑↓/jk") + descStyle.Render(" nav  ") +
++		keyStyle.Render("Enter") + descStyle.Render(" open  ") +
++		keyStyle.Render("r") + descStyle.Render(" refresh  ") +
++		keyStyle.Render("1-4") + descStyle.Render(" switch section")
++
++	gap := m.width - lipgloss.Width(keys) - lipgloss.Width(brand) - 2
++	if gap < 1 {
++		gap = 1
++	}
++	return style.Render(keys + strings.Repeat(" ", gap) + brand)
++}
++
++func formatResumeSize(bytes int64) string {
++	if bytes < 1024 {
++		return fmt.Sprintf("%dB", bytes)
++	}
++	if bytes < 1024*1024 {
++		return fmt.Sprintf("%.0fK", float64(bytes)/1024)
++	}
++	return fmt.Sprintf("%.1fM", float64(bytes)/(1024*1024))
++}
+diff --git a/dashboard/internal/ui/screens/scan.go b/dashboard/internal/ui/screens/scan.go
+new file mode 100644
+index 0000000..c257ab2
+--- /dev/null
++++ b/dashboard/internal/ui/screens/scan.go
+@@ -0,0 +1,833 @@
++package screens
++
++import (
++	"bufio"
++	"fmt"
++	"io"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"strings"
++
++	tea "github.com/charmbracelet/bubbletea"
++	"github.com/charmbracelet/lipgloss"
++
++	"github.com/santifer/career-ops/dashboard/internal/data"
++	"github.com/santifer/career-ops/dashboard/internal/model"
++	"github.com/santifer/career-ops/dashboard/internal/theme"
++)
++
++// -- Scan view modes --
++
++const (
++	scanModeRun    = 0
++	scanModeConfig = 1
++)
++
++// -- Config sub-tabs --
++
++const (
++	configTabCompanies = 0
++	configTabQueries   = 1
++	configTabTitle     = 2
++	configTabLocation  = 3
++)
++
++// -- Messages --
++
++// ScanLineMsg carries one line of scan subprocess output.
++type ScanLineMsg struct{ Line string }
++
++// ScanDoneMsg signals the scan subprocess has exited.
++type ScanDoneMsg struct{ Err error }
++
++// ScanOpenPipelineMsg tells the main app to switch to the Pipeline screen.
++type ScanOpenPipelineMsg struct{}
++
++// ScanEditorClosedMsg is sent after the editor process exits.
++type ScanEditorClosedMsg struct{ Err error }
++
++// -- Model --
++
++// ScanModel implements the scan trigger + portals.yml config screen.
++type ScanModel struct {
++	mode      int // scanModeRun | scanModeConfig
++	configTab int // configTabCompanies | configTabQueries | configTabTitle | configTabLocation
++
++	// RUN state
++	scanning  bool
++	outCh     <-chan string
++	logLines  []string
++	logScroll int
++	logDone   bool
++
++	// CONFIG state
++	portals    *model.PortalsConfig
++	portalsErr error
++
++	// Companies list cursor/scroll
++	compCursor int
++	compScroll int
++
++	// Queries list cursor/scroll
++	queryCursor int
++	queryScroll int
++
++	width, height int
++	theme         theme.Theme
++	careerOpsPath string
++}
++
++// NewScanModel creates a scan screen, eagerly loading portals.yml.
++func NewScanModel(t theme.Theme, careerOpsPath string, width, height int) ScanModel {
++	m := ScanModel{
++		mode:          scanModeRun,
++		configTab:     configTabCompanies,
++		theme:         t,
++		careerOpsPath: careerOpsPath,
++		width:         width,
++		height:        height,
++	}
++	m.portals, m.portalsErr = data.ParsePortals(careerOpsPath)
++	return m
++}
++
++// Resize updates the dimensions of the scan screen.
++func (m *ScanModel) Resize(width, height int) {
++	m.width = width
++	m.height = height
++}
++
++// ReloadPortals re-reads portals.yml from disk.
++func (m *ScanModel) ReloadPortals() {
++	m.portals, m.portalsErr = data.ParsePortals(m.careerOpsPath)
++}
++
++// Init implements tea.Model.
++func (m ScanModel) Init() tea.Cmd { return nil }
++
++// Update handles all input for the scan screen.
++func (m ScanModel) Update(msg tea.Msg) (ScanModel, tea.Cmd) {
++	switch msg := msg.(type) {
++	case ScanLineMsg:
++		m.logLines = append(m.logLines, msg.Line)
++		if m.scanning {
++			// auto-scroll to tail while scan is live
++			logH := m.logBodyHeight()
++			if len(m.logLines) > logH {
++				m.logScroll = len(m.logLines) - logH
++			}
++		}
++		return m, waitForScanLine(m.outCh)
++
++	case ScanDoneMsg:
++		m.scanning = false
++		m.logDone = true
++		m.outCh = nil
++		return m, func() tea.Msg { return PipelineRefreshMsg{} }
++
++	case ScanEditorClosedMsg:
++		m.portals, m.portalsErr = data.ParsePortals(m.careerOpsPath)
++		return m, nil
++
++	case tea.KeyMsg:
++		if m.mode == scanModeRun {
++			return m.handleRunKey(msg)
++		}
++		return m.handleConfigKey(msg)
++	}
++	return m, nil
++}
++
++// -- Key handlers --
++
++func (m ScanModel) handleRunKey(msg tea.KeyMsg) (ScanModel, tea.Cmd) {
++	switch msg.String() {
++	case "right", "l":
++		m.mode = scanModeConfig
++	case "z":
++		if !m.scanning {
++			return m.launchProcess("node", "scan.mjs")
++		}
++	case "a":
++		if !m.scanning {
++			return m.launchProcess("claude", "-p", "/career-ops scan")
++		}
++	case "d":
++		if !m.scanning {
++			return m.launchProcess("node", "scan.mjs", "--dry-run")
++		}
++	case "p":
++		return m, func() tea.Msg { return ScanOpenPipelineMsg{} }
++	case "up", "k":
++		if m.logScroll > 0 {
++			m.logScroll--
++		}
++	case "down", "j":
++		maxS := len(m.logLines) - m.logBodyHeight()
++		if maxS > 0 && m.logScroll < maxS {
++			m.logScroll++
++		}
++	}
++	return m, nil
++}
++
++func (m ScanModel) handleConfigKey(msg tea.KeyMsg) (ScanModel, tea.Cmd) {
++	switch msg.String() {
++	case "left", "h":
++		m.mode = scanModeRun
++	case "right", "l", "f":
++		m.configTab = (m.configTab + 1) % 4
++	case "r":
++		m.portals, m.portalsErr = data.ParsePortals(m.careerOpsPath)
++	case "e":
++		return m, scanOpenEditorCmd(filepath.Join(m.careerOpsPath, "portals.yml"))
++	case "p":
++		return m, func() tea.Msg { return ScanOpenPipelineMsg{} }
++	default:
++		switch m.configTab {
++		case configTabCompanies:
++			return m.handleCompaniesKey(msg)
++		case configTabQueries:
++			return m.handleQueriesKey(msg)
++		}
++	}
++	return m, nil
++}
++
++func (m ScanModel) handleCompaniesKey(msg tea.KeyMsg) (ScanModel, tea.Cmd) {
++	if m.portals == nil {
++		return m, nil
++	}
++	n := len(m.portals.TrackedCompanies)
++	switch msg.String() {
++	case "down", "j":
++		if m.compCursor < n-1 {
++			m.compCursor++
++			m.adjustCompScroll()
++		}
++	case "up", "k":
++		if m.compCursor > 0 {
++			m.compCursor--
++			m.adjustCompScroll()
++		}
++	case "g":
++		m.compCursor = 0
++		m.compScroll = 0
++	case "G":
++		if n > 0 {
++			m.compCursor = n - 1
++			m.adjustCompScroll()
++		}
++	case " ":
++		if n > 0 && m.compCursor < n {
++			name := m.portals.TrackedCompanies[m.compCursor].Name
++			if err := data.ToggleEnabled(m.careerOpsPath, name); err == nil {
++				m.portals.TrackedCompanies[m.compCursor].Enabled =
++					!m.portals.TrackedCompanies[m.compCursor].Enabled
++			}
++		}
++	}
++	return m, nil
++}
++
++func (m ScanModel) handleQueriesKey(msg tea.KeyMsg) (ScanModel, tea.Cmd) {
++	if m.portals == nil {
++		return m, nil
++	}
++	n := len(m.portals.SearchQueries)
++	switch msg.String() {
++	case "down", "j":
++		if m.queryCursor < n-1 {
++			m.queryCursor++
++			m.adjustQueryScroll()
++		}
++	case "up", "k":
++		if m.queryCursor > 0 {
++			m.queryCursor--
++			m.adjustQueryScroll()
++		}
++	case "g":
++		m.queryCursor = 0
++		m.queryScroll = 0
++	case "G":
++		if n > 0 {
++			m.queryCursor = n - 1
++			m.adjustQueryScroll()
++		}
++	case " ":
++		if n > 0 && m.queryCursor < n {
++			name := m.portals.SearchQueries[m.queryCursor].Name
++			if err := data.ToggleEnabled(m.careerOpsPath, name); err == nil {
++				m.portals.SearchQueries[m.queryCursor].Enabled =
++					!m.portals.SearchQueries[m.queryCursor].Enabled
++			}
++		}
++	}
++	return m, nil
++}
++
++func (m *ScanModel) adjustCompScroll() {
++	listH := m.listBodyHeight()
++	margin := 2
++	if m.compCursor >= m.compScroll+listH-margin {
++		m.compScroll = m.compCursor - listH + margin + 1
++	}
++	if m.compCursor < m.compScroll+margin {
++		m.compScroll = m.compCursor - margin
++	}
++	if m.compScroll < 0 {
++		m.compScroll = 0
++	}
++}
++
++func (m *ScanModel) adjustQueryScroll() {
++	listH := m.listBodyHeight()
++	margin := 2
++	if m.queryCursor >= m.queryScroll+listH-margin {
++		m.queryScroll = m.queryCursor - listH + margin + 1
++	}
++	if m.queryCursor < m.queryScroll+margin {
++		m.queryScroll = m.queryCursor - margin
++	}
++	if m.queryScroll < 0 {
++		m.queryScroll = 0
++	}
++}
++
++// -- Height helpers --
++
++// chromeRows is the number of fixed rows: header + mode-tabs + divider + help.
++func (m ScanModel) chromeRows() int { return 4 }
++
++// logBodyHeight is the available rows for the RUN log area.
++func (m ScanModel) logBodyHeight() int {
++	// chrome + 3 action rows + 2 dividers
++	used := m.chromeRows() + 5
++	h := m.height - used
++	if h < 3 {
++		h = 3
++	}
++	return h
++}
++
++// listBodyHeight is the available rows for a CONFIG list (companies/queries).
++func (m ScanModel) listBodyHeight() int {
++	// chrome + config-sub-tabs row + divider
++	used := m.chromeRows() + 2
++	h := m.height - used
++	if h < 3 {
++		h = 3
++	}
++	return h
++}
++
++// -- Subprocess launch --
++
++func (m ScanModel) launchProcess(name string, args ...string) (ScanModel, tea.Cmd) {
++	cmd := exec.Command(name, args...)
++	cmd.Dir = m.careerOpsPath
++
++	pr, pw := io.Pipe()
++	cmd.Stdout = pw
++	cmd.Stderr = pw
++
++	if err := cmd.Start(); err != nil {
++		m.logLines = append(m.logLines, "Error starting process: "+err.Error())
++		return m, nil
++	}
++
++	ch := make(chan string, 256)
++	go func() {
++		cmd.Wait() //nolint:errcheck
++		pw.Close()
++	}()
++	go func() {
++		sc := bufio.NewScanner(pr)
++		for sc.Scan() {
++			ch <- sc.Text()
++		}
++		close(ch)
++	}()
++
++	m.scanning = true
++	m.logDone = false
++	m.logLines = []string{}
++	m.logScroll = 0
++	m.outCh = ch
++	return m, waitForScanLine(ch)
++}
++
++func waitForScanLine(ch <-chan string) tea.Cmd {
++	return func() tea.Msg {
++		line, ok := <-ch
++		if !ok {
++			return ScanDoneMsg{}
++		}
++		return ScanLineMsg{Line: line}
++	}
++}
++
++func scanOpenEditorCmd(path string) tea.Cmd {
++	editor := os.Getenv("EDITOR")
++	if editor == "" {
++		editor = os.Getenv("VISUAL")
++	}
++	if editor == "" {
++		for _, e := range []string{"nano", "vim", "vi"} {
++			if _, err := exec.LookPath(e); err == nil {
++				editor = e
++				break
++			}
++		}
++	}
++	if editor == "" {
++		editor = "vi"
++	}
++	return tea.ExecProcess(exec.Command(editor, path), func(err error) tea.Msg {
++		return ScanEditorClosedMsg{Err: err}
++	})
++}
++
++// -- View --
++
++func (m ScanModel) View() string {
++	header := m.renderHeader()
++	modeTabs := m.renderModeTabs()
++	divider := lipgloss.NewStyle().Foreground(m.theme.Overlay).Render(strings.Repeat("─", m.width))
++	var body string
++	if m.mode == scanModeRun {
++		body = m.renderRunBody()
++	} else {
++		body = m.renderConfigBody()
++	}
++	help := m.renderHelp()
++	return lipgloss.JoinVertical(lipgloss.Left, header, modeTabs, divider, body, help)
++}
++
++func (m ScanModel) renderHeader() string {
++	style := lipgloss.NewStyle().
++		Bold(true).
++		Background(m.theme.Surface).
++		Width(m.width).
++		Padding(0, 2)
++
++	title := lipgloss.NewStyle().Bold(true).Foreground(m.theme.Green).Render("SCAN")
++
++	var right string
++	if m.portals != nil {
++		total := len(m.portals.TrackedCompanies)
++		enabled := 0
++		for _, c := range m.portals.TrackedCompanies {
++			if c.Enabled {
++				enabled++
++			}
++		}
++		right = lipgloss.NewStyle().Foreground(m.theme.Subtext).Render(
++			fmt.Sprintf("%d companies · %d enabled", total, enabled))
++	} else {
++		right = lipgloss.NewStyle().Foreground(m.theme.Red).Render("portals.yml not found")
++	}
++
++	gap := m.width - lipgloss.Width(title) - lipgloss.Width(right) - 4
++	if gap < 1 {
++		gap = 1
++	}
++	return style.Render(title + strings.Repeat(" ", gap) + right)
++}
++
++func (m ScanModel) renderModeTabs() string {
++	runLabel := " RUN "
++	cfgLabel := " CONFIG "
++
++	activeStyle := lipgloss.NewStyle().Bold(true).Foreground(m.theme.Blue)
++	inactiveStyle := lipgloss.NewStyle().Foreground(m.theme.Subtext)
++	sep := lipgloss.NewStyle().Foreground(m.theme.Overlay).Render("│")
++
++	var run, cfg string
++	if m.mode == scanModeRun {
++		run = activeStyle.Render(runLabel)
++		cfg = inactiveStyle.Render(cfgLabel)
++	} else {
++		run = inactiveStyle.Render(runLabel)
++		cfg = activeStyle.Render(cfgLabel)
++	}
++	return lipgloss.NewStyle().Padding(0, 1).Render(run + sep + cfg)
++}
++
++func (m ScanModel) renderRunBody() string {
++	pad := lipgloss.NewStyle().Padding(0, 2)
++	dim := lipgloss.NewStyle().Foreground(m.theme.Subtext)
++	hint := lipgloss.NewStyle().Foreground(m.theme.Overlay)
++	bold := lipgloss.NewStyle().Bold(true).Foreground(m.theme.Text)
++	keyStyle := lipgloss.NewStyle().Bold(true).Foreground(m.theme.Blue)
++	divider := pad.Render(lipgloss.NewStyle().Foreground(m.theme.Overlay).Render(strings.Repeat("─", m.width-4)))
++
++	var lines []string
++
++	if m.scanning {
++		lines = append(lines,
++			pad.Render(dim.Render("Scan in progress — ↑↓ to scroll log")),
++			"",
++		)
++	} else {
++		lines = append(lines,
++			pad.Render(keyStyle.Render("[z]")+"  "+bold.Render("Zero-token scan")+"   "+hint.Render("~30s · Greenhouse / Ashby / Lever APIs")),
++			pad.Render(keyStyle.Render("[a]")+"  "+bold.Render("AI-powered scan")+"   "+hint.Render("uses Claude · any company format")),
++			pad.Render(keyStyle.Render("[d]")+"  "+bold.Render("Dry run")+"           "+hint.Render("preview only, no pipeline writes")),
++			"",
++		)
++		if m.portalsErr != nil {
++			lines = append(lines,
++				pad.Render(lipgloss.NewStyle().Foreground(m.theme.Red).Render(
++					"portals.yml not found — switch to CONFIG to set up or copy templates/portals.example.yml")),
++				"",
++			)
++		}
++	}
++
++	lines = append(lines, divider)
++
++	// Log area
++	logH := m.logBodyHeight()
++	if len(m.logLines) == 0 {
++		if m.logDone {
++			lines = append(lines,
++				pad.Render(lipgloss.NewStyle().Foreground(m.theme.Green).Bold(true).Render("✓ Scan complete.")),
++				pad.Render(hint.Render("[p] jump to Pipeline to process new offers")),
++			)
++		} else {
++			lines = append(lines, pad.Render(hint.Render("Press [z] to run zero-token scan, [a] for AI-powered scan.")))
++		}
++	} else {
++		visible := m.logLines
++		if m.logScroll > 0 && m.logScroll < len(visible) {
++			visible = visible[m.logScroll:]
++		}
++		if len(visible) > logH {
++			visible = visible[:logH]
++		}
++		for _, l := range visible {
++			lines = append(lines, pad.Render(dim.Render(l)))
++		}
++		if m.logDone {
++			lines = append(lines, divider)
++			lines = append(lines,
++				pad.Render(lipgloss.NewStyle().Foreground(m.theme.Green).Bold(true).Render("✓ Scan complete. ")+
++					hint.Render("[p] jump to Pipeline to process new offers")),
++			)
++		}
++	}
++
++	return strings.Join(lines, "\n")
++}
++
++func (m ScanModel) renderConfigBody() string {
++	var sections []string
++
++	// Config sub-tabs row
++	tabNames := []string{"COMPANIES", "QUERIES", "TITLE FILTER", "LOCATION"}
++	var tabParts []string
++	for i, name := range tabNames {
++		var label string
++		switch i {
++		case configTabCompanies:
++			if m.portals != nil {
++				label = fmt.Sprintf(" %s (%d) ", name, len(m.portals.TrackedCompanies))
++			} else {
++				label = " " + name + " "
++			}
++		case configTabQueries:
++			if m.portals != nil {
++				label = fmt.Sprintf(" %s (%d) ", name, len(m.portals.SearchQueries))
++			} else {
++				label = " " + name + " "
++			}
++		default:
++			label = " " + name + " "
++		}
++		if i == m.configTab {
++			tabParts = append(tabParts, lipgloss.NewStyle().Bold(true).Foreground(m.theme.Blue).Render(label))
++		} else {
++			tabParts = append(tabParts, lipgloss.NewStyle().Foreground(m.theme.Subtext).Render(label))
++		}
++	}
++	sections = append(sections, lipgloss.NewStyle().Padding(0, 1).Render(strings.Join(tabParts, "  ")))
++
++	divider := lipgloss.NewStyle().Foreground(m.theme.Overlay).Render(strings.Repeat("─", m.width))
++	sections = append(sections, divider)
++
++	if m.portals == nil {
++		pad := lipgloss.NewStyle().Padding(1, 2)
++		errMsg := "portals.yml not found"
++		if m.portalsErr != nil {
++			errMsg = m.portalsErr.Error()
++		}
++		sections = append(sections,
++			pad.Render(lipgloss.NewStyle().Foreground(m.theme.Red).Render(errMsg)),
++			pad.Render(lipgloss.NewStyle().Foreground(m.theme.Subtext).Render(
++				"Copy templates/portals.example.yml → portals.yml to get started, then press [r] to reload.")),
++		)
++		return strings.Join(sections, "\n")
++	}
++
++	switch m.configTab {
++	case configTabCompanies:
++		sections = append(sections, m.renderCompanies())
++	case configTabQueries:
++		sections = append(sections, m.renderQueries())
++	case configTabTitle:
++		sections = append(sections, m.renderTitleFilter())
++	case configTabLocation:
++		sections = append(sections, m.renderLocation())
++	}
++
++	return strings.Join(sections, "\n")
++}
++
++func (m ScanModel) renderCompanies() string {
++	companies := m.portals.TrackedCompanies
++	listH := m.listBodyHeight()
++	pad := lipgloss.NewStyle().Padding(0, 2)
++	dim := lipgloss.NewStyle().Foreground(m.theme.Subtext)
++
++	nameW := 22
++	tagW := 5
++	urlW := m.width - nameW - tagW - 12
++	if urlW < 20 {
++		urlW = 20
++	}
++
++	start := m.compScroll
++	end := start + listH - 1 // -1 for scroll indicator
++	if end > len(companies) {
++		end = len(companies)
++	}
++
++	var lines []string
++	for i := start; i < end; i++ {
++		c := companies[i]
++		selected := i == m.compCursor
++
++		check := lipgloss.NewStyle().Foreground(m.theme.Red).Render("✗")
++		if c.Enabled {
++			check = lipgloss.NewStyle().Foreground(m.theme.Green).Bold(true).Render("✓")
++		}
++
++		nameStyle := lipgloss.NewStyle().Foreground(m.theme.Text).Width(nameW)
++		urlStyle := lipgloss.NewStyle().Foreground(m.theme.Overlay).Width(urlW)
++
++		tag := ""
++		if c.API != "" {
++			switch {
++			case strings.Contains(c.API, "greenhouse"):
++				tag = lipgloss.NewStyle().Foreground(m.theme.Sky).Render("[gh] ")
++			case strings.Contains(c.API, "ashby"):
++				tag = lipgloss.NewStyle().Foreground(m.theme.Sky).Render("[ash]")
++			case strings.Contains(c.API, "lever"):
++				tag = lipgloss.NewStyle().Foreground(m.theme.Sky).Render("[lv] ")
++			default:
++				tag = lipgloss.NewStyle().Foreground(m.theme.Sky).Render("[api]")
++			}
++		} else if c.ScanMethod == "websearch" {
++			tag = lipgloss.NewStyle().Foreground(m.theme.Yellow).Render("[ws] ")
++		}
++
++		row := fmt.Sprintf("%s  %s  %s  %s",
++			check,
++			nameStyle.Render(truncateRunes(c.Name, nameW)),
++			urlStyle.Render(truncateRunes(c.CareersURL, urlW)),
++			tag,
++		)
++
++		if selected {
++			sel := lipgloss.NewStyle().Background(m.theme.Overlay).Width(m.width - 4)
++			lines = append(lines, pad.Render(sel.Render(" "+row)))
++		} else {
++			lines = append(lines, pad.Render(" "+row))
++		}
++	}
++
++	if len(lines) == 0 {
++		lines = append(lines, pad.Render(dim.Render("No companies configured.")))
++	}
++
++	// Scroll indicator
++	indicator := fmt.Sprintf("%d–%d of %d", start+1, end, len(companies))
++	lines = append(lines, pad.Render(dim.Render(indicator)))
++
++	return strings.Join(lines, "\n")
++}
++
++func (m ScanModel) renderQueries() string {
++	queries := m.portals.SearchQueries
++	listH := m.listBodyHeight()
++	pad := lipgloss.NewStyle().Padding(0, 2)
++	dim := lipgloss.NewStyle().Foreground(m.theme.Subtext)
++
++	nameW := 35
++	queryW := m.width - nameW - 8
++	if queryW < 20 {
++		queryW = 20
++	}
++
++	start := m.queryScroll
++	end := start + listH - 1
++	if end > len(queries) {
++		end = len(queries)
++	}
++
++	var lines []string
++	for i := start; i < end; i++ {
++		q := queries[i]
++		selected := i == m.queryCursor
++
++		check := lipgloss.NewStyle().Foreground(m.theme.Red).Render("✗")
++		if q.Enabled {
++			check = lipgloss.NewStyle().Foreground(m.theme.Green).Bold(true).Render("✓")
++		}
++
++		nameStyle := lipgloss.NewStyle().Foreground(m.theme.Text).Width(nameW)
++		qStyle := lipgloss.NewStyle().Foreground(m.theme.Overlay).Width(queryW)
++
++		row := fmt.Sprintf("%s  %s  %s",
++			check,
++			nameStyle.Render(truncateRunes(q.Name, nameW)),
++			qStyle.Render(truncateRunes(q.Query, queryW)),
++		)
++
++		if selected {
++			sel := lipgloss.NewStyle().Background(m.theme.Overlay).Width(m.width - 4)
++			lines = append(lines, pad.Render(sel.Render(" "+row)))
++		} else {
++			lines = append(lines, pad.Render(" "+row))
++		}
++	}
++
++	if len(lines) == 0 {
++		lines = append(lines, pad.Render(dim.Render("No search queries configured.")))
++	}
++
++	indicator := fmt.Sprintf("%d–%d of %d", start+1, end, len(queries))
++	lines = append(lines, pad.Render(dim.Render(indicator)))
++
++	return strings.Join(lines, "\n")
++}
++
++func (m ScanModel) renderTitleFilter() string {
++	pad := lipgloss.NewStyle().Padding(0, 2)
++	labelStyle := lipgloss.NewStyle().Foreground(m.theme.Sky).Bold(true)
++	valueStyle := lipgloss.NewStyle().Foreground(m.theme.Text)
++	dim := lipgloss.NewStyle().Foreground(m.theme.Subtext)
++
++	tf := m.portals.TitleFilter
++	kw := m.width - 6
++
++	return strings.Join([]string{
++		pad.Render(labelStyle.Render("Positive") + "  " + dim.Render(fmt.Sprintf("%d keywords — at least one must match", len(tf.Positive)))),
++		pad.Render(valueStyle.Render(joinKeywords(tf.Positive, kw))),
++		"",
++		pad.Render(labelStyle.Render("Negative") + "  " + dim.Render(fmt.Sprintf("%d keywords — any match = reject", len(tf.Negative)))),
++		pad.Render(valueStyle.Render(joinKeywords(tf.Negative, kw))),
++		"",
++		pad.Render(labelStyle.Render("Seniority boost") + "  " + dim.Render(fmt.Sprintf("%d keywords — elevate, don't filter", len(tf.SeniorityBoost)))),
++		pad.Render(valueStyle.Render(joinKeywords(tf.SeniorityBoost, kw))),
++		"",
++		pad.Render(dim.Render("[e] open portals.yml in $EDITOR to modify keywords")),
++	}, "\n")
++}
++
++func (m ScanModel) renderLocation() string {
++	pad := lipgloss.NewStyle().Padding(0, 2)
++	labelStyle := lipgloss.NewStyle().Foreground(m.theme.Sky).Bold(true)
++	valueStyle := lipgloss.NewStyle().Foreground(m.theme.Text)
++	dim := lipgloss.NewStyle().Foreground(m.theme.Subtext)
++	kw := m.width - 6
++
++	if m.portals.LocationFilter == nil {
++		return strings.Join([]string{
++			pad.Render(lipgloss.NewStyle().Foreground(m.theme.Yellow).Render("Location filter: DISABLED")),
++			pad.Render(dim.Render("All locations pass. Add a location_filter: block to portals.yml to restrict.")),
++			"",
++			pad.Render(dim.Render("[e] open portals.yml in $EDITOR to configure")),
++		}, "\n")
++	}
++
++	lf := m.portals.LocationFilter
++	return strings.Join([]string{
++		pad.Render(lipgloss.NewStyle().Foreground(m.theme.Green).Render("Location filter: ACTIVE")),
++		"",
++		pad.Render(labelStyle.Render("Always allow") + "  " + dim.Render("(rescues multi-location postings — checked before block)")),
++		pad.Render(valueStyle.Render(joinKeywords(lf.AlwaysAllow, kw))),
++		"",
++		pad.Render(labelStyle.Render("Allow") + "  " + dim.Render("(at least one must match)")),
++		pad.Render(valueStyle.Render(joinKeywords(lf.Allow, kw))),
++		"",
++		pad.Render(labelStyle.Render("Block") + "  " + dim.Render("(reject if any keyword present)")),
++		pad.Render(valueStyle.Render(joinKeywords(lf.Block, kw))),
++		"",
++		pad.Render(dim.Render("[e] open portals.yml in $EDITOR to modify")),
++	}, "\n")
++}
++
++func (m ScanModel) renderHelp() string {
++	style := lipgloss.NewStyle().
++		Foreground(m.theme.Subtext).
++		Background(m.theme.Surface).
++		Width(m.width).
++		Padding(0, 1)
++	keyS := lipgloss.NewStyle().Bold(true).Foreground(m.theme.Text)
++	descS := lipgloss.NewStyle().Foreground(m.theme.Subtext)
++	brand := lipgloss.NewStyle().Foreground(m.theme.Overlay).Render("career-ops")
++
++	var keys string
++	if m.mode == scanModeRun {
++		if m.scanning {
++			keys = keyS.Render("↑↓") + descS.Render(" scroll log  ") +
++				keyS.Render("→") + descS.Render(" config  ") +
++				keyS.Render("1-5") + descS.Render(" section  ") +
++				keyS.Render("q") + descS.Render(" quit")
++		} else {
++			keys = keyS.Render("z") + descS.Render(" zero-token  ") +
++				keyS.Render("a") + descS.Render(" AI scan  ") +
++				keyS.Render("d") + descS.Render(" dry run  ") +
++				keyS.Render("p") + descS.Render(" pipeline  ") +
++				keyS.Render("→") + descS.Render(" config  ") +
++				keyS.Render("1-5") + descS.Render(" section  ") +
++				keyS.Render("q") + descS.Render(" quit")
++		}
++	} else {
++		listNav := ""
++		if m.configTab == configTabCompanies || m.configTab == configTabQueries {
++			listNav = keyS.Render("↑↓/jk") + descS.Render(" nav  ") +
++				keyS.Render("Space") + descS.Render(" toggle  ")
++		}
++		keys = listNav +
++			keyS.Render("→/f") + descS.Render(" next tab  ") +
++			keyS.Render("e") + descS.Render(" editor  ") +
++			keyS.Render("r") + descS.Render(" reload  ") +
++			keyS.Render("p") + descS.Render(" pipeline  ") +
++			keyS.Render("←") + descS.Render(" run  ") +
++			keyS.Render("1-5") + descS.Render(" section  ") +
++			keyS.Render("q") + descS.Render(" quit")
++	}
++
++	gap := m.width - lipgloss.Width(keys) - lipgloss.Width(brand) - 2
++	if gap < 1 {
++		gap = 1
++	}
++	return style.Render(keys + strings.Repeat(" ", gap) + brand)
++}
++
++// -- Helpers --
++
++func joinKeywords(kws []string, maxWidth int) string {
++	if len(kws) == 0 {
++		return "(none)"
++	}
++	joined := strings.Join(kws, ", ")
++	if len(joined) <= maxWidth {
++		return joined
++	}
++	return joined[:maxWidth-3] + "..."
++}
+diff --git a/dashboard/main.go b/dashboard/main.go
+index 13337bc..7c4885d 100644
+--- a/dashboard/main.go
++++ b/dashboard/main.go
+@@ -5,9 +5,12 @@ import (
+ 	"fmt"
+ 	"os"
+ 	"os/exec"
++	"path/filepath"
+ 	"runtime"
++	"strings"
+ 
+ 	tea "github.com/charmbracelet/bubbletea"
++	"github.com/charmbracelet/lipgloss"
+ 
+ 	"github.com/santifer/career-ops/dashboard/internal/data"
+ 	"github.com/santifer/career-ops/dashboard/internal/model"
+@@ -15,22 +18,35 @@ import (
+ 	"github.com/santifer/career-ops/dashboard/internal/ui/screens"
+ )
+ 
++// navBarRows is the number of rows consumed by the persistent top nav.
++const navBarRows = 2
++
+ type viewState int
+ 
+ const (
+ 	viewPipeline viewState = iota
++	viewScan
+ 	viewReport
+ 	viewProgress
++	viewResumes
++	viewProfile
++	viewCV
+ )
+ 
+ type appModel struct {
+ 	pipeline        screens.PipelineModel
++	scan            screens.ScanModel
+ 	viewer          screens.ViewerModel
+ 	progress        screens.ProgressModel
++	resumes         screens.ResumesModel
++	profileViewer   screens.ViewerModel
++	cvViewer        screens.ViewerModel
+ 	state           viewState
+ 	careerOpsPath   string
+ 	theme           theme.Theme
+ 	progressMetrics model.ProgressMetrics
++	width           int
++	height          int
+ }
+ 
+ func (m *appModel) reloadPipelineData() {
+@@ -47,15 +63,22 @@ func (m appModel) Init() tea.Cmd {
+ func (m appModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+ 	switch msg := msg.(type) {
+ 	case tea.WindowSizeMsg:
+-		m.pipeline.Resize(msg.Width, msg.Height)
++		m.width = msg.Width
++		m.height = msg.Height
++		pm, cmd := m.pipeline.Update(msg)
++		m.pipeline = pm
++		contentH := msg.Height - navBarRows
++		m.pipeline.Resize(msg.Width, contentH)
++		m.scan.Resize(msg.Width, contentH)
++		m.resumes.Resize(msg.Width, contentH)
++		m.profileViewer.Resize(msg.Width, contentH)
++		m.cvViewer.Resize(msg.Width, contentH)
+ 		if m.state == viewReport {
+ 			m.viewer.Resize(msg.Width, msg.Height)
+ 		}
+ 		if m.state == viewProgress {
+ 			m.progress.Resize(msg.Width, msg.Height)
+ 		}
+-		pm, cmd := m.pipeline.Update(msg)
+-		m.pipeline = pm
+ 		return m, cmd
+ 
+ 	case screens.PipelineClosedMsg:
+@@ -69,7 +92,6 @@ func (m appModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+ 	case screens.PipelineUpdateStatusMsg:
+ 		err := data.UpdateApplicationStatus(msg.CareerOpsPath, msg.App, msg.NewStatus)
+ 		if err != nil {
+-			// Log the error but still reload data to keep UI consistent
+ 			fmt.Fprintf(os.Stderr, "WARN: status update failed: %v\n", err)
+ 		}
+ 		m.reloadPipelineData()
+@@ -83,7 +105,7 @@ func (m appModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+ 		m.viewer = screens.NewViewerModel(
+ 			m.theme,
+ 			msg.Path, msg.Title,
+-			m.pipeline.Width(), m.pipeline.Height(),
++			m.pipeline.Width(), m.height,
+ 		)
+ 		m.state = viewReport
+ 		return m, nil
+@@ -96,7 +118,7 @@ func (m appModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+ 		m.progress = screens.NewProgressModel(
+ 			theme.NewTheme("catppuccin-mocha"),
+ 			m.progressMetrics,
+-			m.pipeline.Width(), m.pipeline.Height(),
++			m.pipeline.Width(), m.height,
+ 		)
+ 		m.state = viewProgress
+ 		return m, nil
+@@ -105,6 +127,16 @@ func (m appModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+ 		m.state = viewPipeline
+ 		return m, nil
+ 
++	case screens.ScanOpenPipelineMsg:
++		m.state = viewPipeline
++		return m, nil
++
++	case screens.ResumeOpenMsg:
++		path := msg.Path
++		return m, func() tea.Msg {
++			return screens.PipelineOpenURLMsg{URL: path}
++		}
++
+ 	case screens.PipelineOpenURLMsg:
+ 		url := msg.URL
+ 		return m, func() tea.Msg {
+@@ -122,33 +154,177 @@ func (m appModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+ 			_ = cmd.Run()
+ 			return nil
+ 		}
++	}
+ 
+-	default:
+-		if m.state == viewReport {
+-			vm, cmd := m.viewer.Update(msg)
+-			m.viewer = vm
+-			return m, cmd
++	// Global nav shortcuts: 1-5 and Tab switch top-level sections.
++	// Blocked while pipeline is in a text-input mode (search/status picker).
++	isTopLevel := m.state == viewPipeline || m.state == viewScan ||
++		m.state == viewResumes || m.state == viewProfile || m.state == viewCV
++	if isTopLevel {
++		if keyMsg, ok := msg.(tea.KeyMsg); ok {
++			if !(m.state == viewPipeline && m.pipeline.IsInInputMode()) {
++				switch keyMsg.String() {
++				case "1":
++					m.state = viewPipeline
++					return m, nil
++				case "2":
++					m.state = viewScan
++					return m, nil
++				case "3":
++					m.state = viewResumes
++					return m, nil
++				case "4":
++					m.state = viewProfile
++					return m, nil
++				case "5":
++					m.state = viewCV
++					return m, nil
++				case "tab":
++					m.state = nextSection(m.state)
++					return m, nil
++				}
++			}
+ 		}
+-		if m.state == viewProgress {
+-			pg, cmd := m.progress.Update(msg)
+-			m.progress = pg
+-			return m, cmd
++	}
++
++	// q from scan or resumes quits.
++	if m.state == viewScan || m.state == viewResumes {
++		if keyMsg, ok := msg.(tea.KeyMsg); ok {
++			if keyMsg.String() == "q" {
++				return m, tea.Quit
++			}
+ 		}
+-		pm, cmd := m.pipeline.Update(msg)
+-		m.pipeline = pm
++	}
++
++	// Dispatch to the active screen.
++	if m.state == viewScan {
++		sm, cmd := m.scan.Update(msg)
++		m.scan = sm
++		return m, cmd
++	}
++
++	if m.state == viewResumes {
++		if keyMsg, ok := msg.(tea.KeyMsg); ok {
++			if keyMsg.String() == "esc" {
++				m.state = viewPipeline
++				return m, nil
++			}
++		}
++		rm, cmd := m.resumes.Update(msg)
++		m.resumes = rm
++		return m, cmd
++	}
++
++	if m.state == viewReport {
++		vm, cmd := m.viewer.Update(msg)
++		m.viewer = vm
++		return m, cmd
++	}
++	if m.state == viewProgress {
++		pg, cmd := m.progress.Update(msg)
++		m.progress = pg
++		return m, cmd
++	}
++	if m.state == viewProfile {
++		pv, cmd := m.profileViewer.Update(msg)
++		m.profileViewer = pv
++		return m, cmd
++	}
++	if m.state == viewCV {
++		cv, cmd := m.cvViewer.Update(msg)
++		m.cvViewer = cv
+ 		return m, cmd
+ 	}
++	pm, cmd := m.pipeline.Update(msg)
++	m.pipeline = pm
++	return m, cmd
++}
++
++func nextSection(s viewState) viewState {
++	switch s {
++	case viewPipeline:
++		return viewScan
++	case viewScan:
++		return viewResumes
++	case viewResumes:
++		return viewProfile
++	case viewProfile:
++		return viewCV
++	default:
++		return viewPipeline
++	}
+ }
+ 
+ func (m appModel) View() string {
+-	switch m.state {
+-	case viewReport:
++	// Detail views replace the full screen (no nav bar).
++	if m.state == viewReport {
+ 		return m.viewer.View()
+-	case viewProgress:
++	}
++	if m.state == viewProgress {
+ 		return m.progress.View()
++	}
++
++	nav := m.renderNavBar()
++	var content string
++	switch m.state {
++	case viewScan:
++		content = m.scan.View()
++	case viewResumes:
++		content = m.resumes.View()
++	case viewProfile:
++		content = m.profileViewer.View()
++	case viewCV:
++		content = m.cvViewer.View()
+ 	default:
+-		return m.pipeline.View()
++		content = m.pipeline.View()
++	}
++	return lipgloss.JoinVertical(lipgloss.Left, nav, content)
++}
++
++// renderNavBar renders the persistent top navigation bar.
++func (m appModel) renderNavBar() string {
++	type navItem struct {
++		key   string
++		label string
++		state viewState
++	}
++	items := []navItem{
++		{"1", "Pipeline", viewPipeline},
++		{"2", "Scan", viewScan},
++		{"3", "Resumes", viewResumes},
++		{"4", "Profile", viewProfile},
++		{"5", "CV", viewCV},
++	}
++
++	brand := lipgloss.NewStyle().
++		Bold(true).
++		Foreground(m.theme.Text).
++		Render("career-ops")
++	dot := lipgloss.NewStyle().Foreground(m.theme.Overlay).Render("  ·  ")
++
++	var parts []string
++	for _, item := range items {
++		keyStr := lipgloss.NewStyle().Foreground(m.theme.Overlay).Render("[" + item.key + "] ")
++		if m.state == item.state {
++			label := lipgloss.NewStyle().Bold(true).Foreground(m.theme.Blue).Render(item.label)
++			parts = append(parts, keyStr+label)
++		} else {
++			label := lipgloss.NewStyle().Foreground(m.theme.Subtext).Render(item.label)
++			parts = append(parts, keyStr+label)
++		}
+ 	}
++
++	row := lipgloss.NewStyle().
++		Background(m.theme.Base).
++		Width(m.width).
++		Padding(0, 2).
++		Render(brand + dot + strings.Join(parts, "  "))
++
++	divider := lipgloss.NewStyle().
++		Foreground(m.theme.Overlay).
++		Render(strings.Repeat("─", m.width))
++
++	return lipgloss.JoinVertical(lipgloss.Left, row, divider)
+ }
+ 
+ func main() {
+@@ -157,21 +333,20 @@ func main() {
+ 
+ 	careerOpsPath := *pathFlag
+ 
+-	// Load applications
+ 	apps := data.ParseApplications(careerOpsPath)
+ 	if apps == nil {
+ 		fmt.Fprintf(os.Stderr, "Error: could not find applications.md in %s or %s/data/\n", careerOpsPath, careerOpsPath)
+ 		os.Exit(1)
+ 	}
+ 
+-	// Compute metrics
+ 	metrics := data.ComputeMetrics(apps)
+ 	progressMetrics := data.ComputeProgressMetrics(apps)
+ 
+-	// Batch-load all report summaries
+ 	t := theme.NewTheme("auto")
+-	pm := screens.NewPipelineModel(t, apps, metrics, careerOpsPath, 120, 40)
++	initialW, initialH := 120, 40
++	contentH := initialH - navBarRows
+ 
++	pm := screens.NewPipelineModel(t, apps, metrics, careerOpsPath, initialW, contentH)
+ 	for _, app := range apps {
+ 		if app.ReportPath == "" {
+ 			continue
+@@ -182,11 +357,20 @@ func main() {
+ 		}
+ 	}
+ 
++	profilePath := filepath.Join(careerOpsPath, "modes", "_profile.md")
++	cvPath := filepath.Join(careerOpsPath, "cv.md")
++
+ 	m := appModel{
+ 		pipeline:        pm,
++		scan:            screens.NewScanModel(t, careerOpsPath, initialW, contentH),
++		resumes:         screens.NewResumesModel(t, careerOpsPath, initialW, contentH),
++		profileViewer:   screens.NewViewerModel(t, profilePath, "Profile — modes/_profile.md", initialW, contentH),
++		cvViewer:        screens.NewViewerModel(t, cvPath, "CV — cv.md", initialW, contentH),
+ 		careerOpsPath:   careerOpsPath,
+ 		theme:           t,
+ 		progressMetrics: progressMetrics,
++		width:           initialW,
++		height:          initialH,
+ 	}
+ 
+ 	p := tea.NewProgram(m, tea.WithAltScreen())

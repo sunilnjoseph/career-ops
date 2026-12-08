@@ -1014,19 +1014,34 @@ app.get('/api/scan/history', async (req, res) => {
   }
 })
 
-// ── Scan filtered (data/scan-filtered.tsv) ───────────────────────────────────
+// ── Scan filtered (rows the scanner rejected, from data/scan-history.tsv) ─────
+// Upstream scan.mjs records title/location/age rejections in scan-history.tsv
+// with status skipped_title / skipped_location / skipped_age, so no local
+// scan.mjs patch is needed.
+
+const FILTERED_STATUSES = new Set(['skipped_title', 'skipped_location', 'skipped_age'])
 
 app.get('/api/scan/filtered', async (req, res) => {
   const repo = await getRepoRoot()
-  const filteredPath = path.join(repo, 'data', 'scan-filtered.tsv')
+  const historyPath = path.join(repo, 'data', 'scan-history.tsv')
   try {
-    const raw = await fs.readFile(filteredPath, 'utf8')
+    const raw = await fs.readFile(historyPath, 'utf8')
     const lines = raw.trim().split('\n')
     if (lines.length < 2) return res.json([])
+    const header = lines[0].split('\t')
+    const col = name => header.indexOf(name)
     const rows = lines.slice(1).map(line => {
-      const [url, first_seen, portal, title, company, status, location] = line.split('\t')
-      return { url, first_seen, portal, title, company, status, location: location || '' }
-    }).filter(r => r.url)
+      const f = line.split('\t')
+      return {
+        url: f[col('url')],
+        first_seen: f[col('first_seen')],
+        portal: f[col('portal')],
+        title: f[col('title')],
+        company: f[col('company')],
+        status: f[col('status')],
+        location: (col('location') >= 0 && f[col('location')]) || '',
+      }
+    }).filter(r => r.url && FILTERED_STATUSES.has(r.status))
     rows.reverse()
     return res.json(rows)
   } catch (err) {
@@ -1053,7 +1068,7 @@ app.post('/api/scan/start', async (req, res) => {
 
   let cmd, args
   if (mode === 'zero-token') {
-    cmd = 'node'; args = ['scan.mjs', '--log-filtered']
+    cmd = 'node'; args = ['scan.mjs']
   } else if (mode === 'dry-run') {
     cmd = 'node'; args = ['scan.mjs', '--dry-run']
   } else if (mode === 'ai') {

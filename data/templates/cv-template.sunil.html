@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="{{LANG}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{NAME}} – Resume</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Georgia', serif;
+            font-size: 10pt;
+            color: #000;
+            background: #fff;
+        }
+
+        .page {
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            margin-bottom: 0.3cm;
+        }
+
+        .header h1 {
+            font-size: 24pt;
+            font-weight: bold;
+            font-family: 'Georgia', serif;
+            margin-bottom: 0.3cm;
+        }
+
+        .contact-line {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.1cm;
+            font-size: 9.5pt;
+        }
+
+        .contact-line a {
+            color: #000;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 0.1cm;
+        }
+
+        .contact-line a:hover {
+            color: #004f90;
+        }
+
+        .contact-sep {
+            color: #555;
+            margin: 0 0.15cm;
+        }
+
+        /* Section */
+        section {
+            margin-top: 0.3cm;
+        }
+
+        section h2 {
+            font-size: 12pt;
+            font-weight: bold;
+            font-family: 'Georgia', serif;
+            border-bottom: 1px solid #000;
+            padding-bottom: 1pt;
+            margin-bottom: 0.2cm;
+        }
+
+        /* Two-column row */
+        .two-col {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            padding: 0 0.2cm;
+        }
+
+        .two-col .left {
+            flex: 1;
+        }
+
+        .two-col .right {
+            text-align: right;
+            white-space: nowrap;
+            font-style: italic;
+            font-size: 9.5pt;
+            color: #000;
+            min-width: 3.8cm;
+        }
+
+        .designation {
+            font-weight: bold;
+            font-size: 10pt;
+        }
+
+        .company {
+            font-style: italic;
+            font-size: 9.5pt;
+        }
+
+        .company a {
+            color: #000;
+            text-decoration: none;
+            font-style: italic;
+        }
+
+        /* Bullets */
+        .highlights {
+            padding: 0.10cm 0.2cm 0 calc(0.4cm + 10pt);
+            list-style: none;
+        }
+
+        .highlights li {
+            position: relative;
+            padding-left: 0.4cm;
+            margin-bottom: 0.10cm;
+            font-size: 9.5pt;
+            line-height: 1.4;
+        }
+
+        .highlights li::before {
+            content: "◦";
+            position: absolute;
+            left: 0;
+            color: #000;
+        }
+
+        /* Spacing helpers */
+        .gap-sm { margin-top: 0.05cm; }
+        .gap-md { margin-top: 0.10cm; }
+        .gap-lg { margin-top: 0.2cm; }
+
+        /* Skills / one-col */
+        .one-col {
+            padding: 0 0.2cm;
+            font-size: 9.5pt;
+            line-height: 1.5;
+        }
+
+        /* Competencies — dot-separated inline */
+        .competency-dots {
+            padding: 0 0.2cm;
+            font-size: 9.5pt;
+            line-height: 1.5;
+            color: #000;
+        }
+
+        @media print {
+            body { background: #fff; }
+            .page { margin: 0; padding: 0.5cm; }
+        }
+    </style>
+</head>
+<body>
+<div class="page">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h1>{{NAME}}</h1>
+        <div class="contact-line">
+            <a href="mailto:{{EMAIL}}">{{EMAIL}}</a>
+            {{PHONE}}
+            <span class="contact-sep">·</span>
+            <a href="{{PORTFOLIO_URL}}" target="_blank">{{PORTFOLIO_DISPLAY}}</a>
+            <span class="contact-sep">·</span>
+            <a href="{{LINKEDIN_URL}}" target="_blank">{{LINKEDIN_DISPLAY}}</a>
+        </div>
+    </div>
+
+    <!-- SUMMARY -->
+    <section>
+        <h2>{{SECTION_SUMMARY}}</h2>
+        <div class="one-col">{{SUMMARY_TEXT}}</div>
+    </section>
+
+    <!-- COMPETENCIES -->
+    <section>
+        <h2>{{SECTION_COMPETENCIES}}</h2>
+        <div class="competency-dots">{{COMPETENCIES}}</div>
+    </section>
+
+    <!-- EXPERIENCE -->
+    <section>
+        <h2>{{SECTION_EXPERIENCE}}</h2>
+        {{EXPERIENCE}}
+    </section>
+
+    <!-- PROJECTS (optional — omit entire section if no projects) -->
+    {{PROJECTS_SECTION}}
+
+    <!-- EDUCATION -->
+    <section>
+        <h2>{{SECTION_EDUCATION}}</h2>
+        {{EDUCATION}}
+    </section>
+
+    <!-- CERTIFICATIONS (optional — omit entire section if none) -->
+    {{CERTIFICATIONS_SECTION}}
+
+    <!-- SKILLS -->
+    <section>
+        <h2>{{SECTION_SKILLS}}</h2>
+        {{SKILLS}}
+    </section>
+
+</div>
+</body>
+</html>
