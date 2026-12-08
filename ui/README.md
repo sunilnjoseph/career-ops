@@ -1,16 +1,26 @@
-# React + Vite
+# Local career-ops UI (Vite + Express)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+This is the personal UI that lived in `web/` before the upstream merge. It was moved
+to `ui/` so upstream's official Next.js UI can live in `web/` and both keep working.
 
-Currently, two official plugins are available:
+## Run
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+cd ui
+npm run dev:all        # API on :8081 + Vite on :5173 (proxies /api -> :8081)
+# or separately:
+npm run api            # PORT=8082 npm run api to use another port
+npm run dev
+```
 
-## React Compiler
+Upstream's UI (separate): `npm run ui` from the repo root, or `cd web && npm start` -> http://localhost:3000.
+Rebuild it after each update: `cd web && npm run build`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Notes
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- `api/server.js` reads the career-ops files directly (`data/`, `reports/`, `output/`, `cv.md`, ...).
+- The Scan "filtered" view reads `skipped_title` / `skipped_location` / `skipped_age` rows that
+  upstream's `scan.mjs` writes to `data/scan-history.tsv`; no local scan.mjs patch is needed.
+- `legacy/` keeps pre-merge material for reference: the Go dashboard customizations as a patch
+  (`go-dashboard-customizations.patch`) and the old CV templates. The live CV template is the
+  `sunil` pack in `data/templates/sunil/` (selected by `cv.template: sunil` in `config/profile.yml`).
