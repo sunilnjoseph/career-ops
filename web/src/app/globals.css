@@ -360,3 +360,33 @@ html.dark .co-cost[data-tone="free"]{color:hsl(158 64% 60%);background:hsl(158 6
 html.dark .co-cost[data-tone="spend"]{color:hsl(35 8% 70%);background:hsl(35 6% 60% / .12);border-color:hsl(35 6% 60% / .24)}
 }
 .co-cost svg{width:.85em;height:.85em}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   LOCAL CUSTOMIZATION (not upstream): blue brand in LIGHT mode only.
+   Kept as one appended block so upstream merges rarely conflict. Dark mode
+   keeps upstream's orange. Amber warning colors are intentionally untouched.
+   To revert: delete this block and the hero-glow.tsx light colors change.
+   ────────────────────────────────────────────────────────────────────────── */
+html:not(.dark) {
+  --color-brand: hsl(221 83% 53%);            /* blue-600 #2563eb */
+  --color-brand-200: hsl(224 76% 48%);        /* hover: blue-700, keeps white text AA */
+  --color-brand-foreground: #ffffff;          /* 5.2:1 on brand, 6.7:1 on hover */
+  --color-brand-soft: hsl(221 83% 53% / 0.12);
+  --color-brand-secondary: hsl(199 89% 48%);  /* sky-500, gradient partner */
+  --brand-text: hsl(224 76% 40%);             /* small text: ~7:1 on white/cream */
+}
+
+/* Component styles that hard-code the orange (light mode only). */
+html:not(.dark) body .co-bd__halo.a{background:radial-gradient(circle at center, hsl(217 91% 62% / .45), hsl(217 91% 62% / .12) 45%, transparent 70%)}
+html:not(.dark) body .co-reason__dot{background:hsl(221 83% 55%)}
+html:not(.dark) body .co-aiorb__glow{background:hsl(221 83% 55% /.28)}
+html:not(.dark) body .co-aiorb__ring{border-color:hsl(221 83% 53% /.25);border-top-color:hsl(221 83% 53%)}
+html:not(.dark) body .co-ailedger{border-color:hsl(221 83% 53% /.3);background:hsl(221 83% 53% /.1);color:hsl(224 76% 40%)}
+html:not(.dark) body .co-fb__chip.inc{color:hsl(224 76% 40%);background:hsl(221 83% 53% / .11);border-color:hsl(221 83% 53% / .26)}
+html:not(.dark) body .co-src__chip[data-state="active"]{border-color:hsl(221 83% 53% / .45)}
+html:not(.dark) body .co-src__orb{background:hsl(221 83% 55%)}
+html:not(.dark) body .co-src__bar{background:hsl(221 83% 53%)}
+html:not(.dark) body .co-aibox::before{background:radial-gradient(70% 140% at 28% -10%, hsl(221 83% 55% /.45), transparent 62%)}
+html:not(.dark) body .co-aibox:focus-within{border-color:hsl(221 83% 53% /.5);box-shadow:0 0 0 4px hsl(221 83% 53% /.09)}
+html:not(.dark) body .co-aha__glow{background:radial-gradient(80% 60% at 50% -10%, hsl(221 83% 55% /.22), transparent 70%)}
+html:not(.dark) body .co-cvdrop[data-over="true"]{border-color:hsl(221 83% 53%);background:hsl(221 83% 53% /.05)}
