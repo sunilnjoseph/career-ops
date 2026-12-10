@@ -468,6 +468,51 @@ function buildCompetencies(entries, partial) {
     .join('\n      ');
 }
 
+// Consecutive experience entries sharing the same (trimmed, non-empty)
+// company become one group, rendered under a single company heading instead
+// of repeating the company name once per role. A role with no company, or a
+// company that differs from its neighbour, stays its own singleton group.
+function groupExperienceByCompany(entries) {
+  const groups = [];
+  for (const e of entries) {
+    const key = (e.company || '').trim();
+    const last = groups[groups.length - 1];
+    if (key && last && last.company === key) {
+      last.entries.push(e);
+    } else {
+      groups.push({ company: key, entries: [e] });
+    }
+  }
+  return groups;
+}
+
+const PERIOD_SPLIT_RE = /\s*[-–—]\s*/;
+
+// Split a rendered period string ("Nov 2024 - Jul 2025") into its start and
+// end labels. Returns null when there's no recognizable range to split.
+function splitPeriodLabel(text) {
+  if (typeof text !== 'string') return null;
+  const parts = text.split(PERIOD_SPLIT_RE);
+  if (parts.length < 2) return null;
+  const start = parts[0].trim();
+  const end = parts[parts.length - 1].trim();
+  return start && end ? { start, end } : null;
+}
+
+// The combined period for a multi-role group: the oldest role's start label
+// through the newest role's end label. Entries are newest-first (the
+// reverse-chronological convention generate-pdf.mjs enforces), so that's the
+// first entry's end and the last entry's start. Returns null when either
+// role's period doesn't parse, so the caller can fall back to no combined
+// label rather than guess.
+function groupPeriodLabel(groupEntries) {
+  if (groupEntries.length < 2) return null;
+  const newest = splitPeriodLabel(groupEntries[0].dates || groupEntries[0].period || '');
+  const oldest = splitPeriodLabel(groupEntries[groupEntries.length - 1].dates || groupEntries[groupEntries.length - 1].period || '');
+  if (!newest || !oldest) return null;
+  return `${oldest.start} – ${newest.end}`;
+}
+
 function buildExperience(entries, partial) {
   if (!Array.isArray(entries) || entries.length === 0) return '';
   if (!partial) {
@@ -495,23 +540,38 @@ ${bullets}
   }
 
   const { entryTemplate, blocks } = partial;
-  return entries.filter(e => hasRequiredFields(e, 'experience', 'html')).map(e => {
-    const bullets = Array.isArray(e.bullets)
-      ? e.bullets.filter(Boolean).map(b => `<li>${escapeHtml(b)}</li>`).join('\n    ')
-      : '';
-    const blockValues = new Map([
-      ['LOCATION_BLOCK', { value: escapeHtml(e.location || ''), present: Boolean(e.location) }],
-      ['CONTEXT_BLOCK', { value: escapeHtml(e.context || ''), present: Boolean(e.context) }],
-    ]);
-    return fillEntry(entryTemplate, blocks, {
-      COMPANY: escapeHtml(e.company || ''),
-      PERIOD: escapeHtml(e.dates || e.period || ''),
-      ROLE: escapeHtml(e.role || ''),
-      LOCATION: escapeHtml(e.location || ''),
-      CONTEXT: escapeHtml(e.context || ''),
-      BULLETS: bullets,
-    }, blockValues);
-  }).join('\n  ');
+  const groups = groupExperienceByCompany(entries.filter(e => hasRequiredFields(e, 'experience', 'html')));
+  const pieces = [];
+  for (const group of groups) {
+    const combinedPeriod = groupPeriodLabel(group.entries);
+    group.entries.forEach((e, idx) => {
+      const isHeader = idx === 0;
+      const bullets = Array.isArray(e.bullets)
+        ? e.bullets.filter(Boolean).map(b => `<li>${escapeHtml(b)}</li>`).join('\n    ')
+        : '';
+      // Only the first role in a multi-role group carries the company name
+      // and, when it parses, the combined period folded into the context
+      // text ("..., Accel-backed · Jun 2023 - Jul 2025"). Later roles in the
+      // same group leave COMPANY/CONTEXT blank so the company isn't repeated,
+      // while keeping their own role, period, location, and bullets intact.
+      const context = isHeader
+        ? (combinedPeriod ? [e.context, combinedPeriod].filter(Boolean).join(' · ') : (e.context || ''))
+        : '';
+      const blockValues = new Map([
+        ['LOCATION_BLOCK', { value: escapeHtml(e.location || ''), present: Boolean(e.location) }],
+        ['CONTEXT_BLOCK', { value: escapeHtml(context), present: Boolean(context) }],
+      ]);
+      pieces.push(fillEntry(entryTemplate, blocks, {
+        COMPANY: isHeader ? escapeHtml(e.company || '') : '',
+        PERIOD: escapeHtml(e.dates || e.period || ''),
+        ROLE: escapeHtml(e.role || ''),
+        LOCATION: escapeHtml(e.location || ''),
+        CONTEXT: escapeHtml(context),
+        BULLETS: bullets,
+      }, blockValues));
+    });
+  }
+  return pieces.join('\n  ');
 }
 
 function buildProjects(entries, partial) {
