@@ -545,16 +545,24 @@ ${bullets}
   for (const group of groups) {
     const combinedPeriod = groupPeriodLabel(group.entries);
     // A pack that defines COMPANY_ROW (the sunil pack does) gets the company
-    // name, context, and the first role's location rendered once, standalone,
-    // above every role in the group — so two roles at one company read as one
-    // heading with two entries under it, not two separate company lines. A
-    // pack without that block falls back to folding the company into the
-    // first role's own row, same as before COMPANY_ROW existed.
+    // name, context, and combined period rendered once, standalone, above
+    // every role in the group — so two roles at one company read as one
+    // heading with two entries under it, not two separate company lines.
+    // The period sits in the row's right-hand slot, the same slot every
+    // designation row uses, rather than folded into the left-hand context
+    // text: that's what makes it read as a date next to a date-shaped field
+    // instead of a date stuffed into the company name (#xalts-row-order
+    // follow-up). Location is never hoisted into the header, since a
+    // multi-role group's roles can sit in different places (Bangalore vs.
+    // Hong Kong & Bengaluru here) — each role keeps its own location, exactly
+    // as an ungrouped entry would. A pack without a COMPANY_ROW block falls
+    // back to folding the company into the first role's own row, same as
+    // before COMPANY_ROW existed.
     const standaloneHeader = group.entries.length > 1 && blocks.has('COMPANY_ROW')
       ? renderStandaloneBlock(blocks, 'COMPANY_ROW', {
           COMPANY: escapeHtml(group.company),
-          CONTEXT: escapeHtml([group.entries[0].context, combinedPeriod].filter(Boolean).join(' · ')),
-          LOCATION: escapeHtml(group.entries[0].location || ''),
+          CONTEXT: escapeHtml(group.entries[0].context || ''),
+          PERIOD: escapeHtml(combinedPeriod || ''),
         })
       : null;
     if (standaloneHeader) pieces.push(`${standaloneHeader}\n  <div class="gap-sm"></div>`);
@@ -563,14 +571,15 @@ ${bullets}
       const bullets = Array.isArray(e.bullets)
         ? e.bullets.filter(Boolean).map(b => `<li>${escapeHtml(b)}</li>`).join('\n    ')
         : '';
-      // With a standalone header already carrying the company/context/location,
-      // every role in the group leaves its own COMPANY/CONTEXT/LOCATION blank.
-      // Without one (no COMPANY_ROW block), fall back to the old behavior: fold
-      // company + combined period into the first role's own row, blank for the
-      // rest, keeping each role's own location.
+      // With a standalone header already carrying the company/context, every
+      // role in the group leaves its own COMPANY/CONTEXT blank but keeps its
+      // own LOCATION, since a header never carries one. Without a standalone
+      // header (no COMPANY_ROW block), fall back to the old behavior: fold
+      // company + combined period into the first role's own row, blank for
+      // the rest, keeping each role's own location.
       const isGrouped = group.entries.length > 1;
       const company = isGrouped ? (standaloneHeader ? '' : (isHeader ? e.company || '' : '')) : (e.company || '');
-      const location = isGrouped && standaloneHeader && isHeader ? '' : (e.location || '');
+      const location = e.location || '';
       const context = isGrouped
         ? (standaloneHeader ? '' : (isHeader ? [e.context, combinedPeriod].filter(Boolean).join(' · ') : ''))
         : (e.context || '');
@@ -592,11 +601,12 @@ ${bullets}
 }
 
 // Render a named block's markup standalone, outside of any fillEntry() call,
-// resolving its own nested block tokens (e.g. COMPANY_ROW's CONTEXT_BLOCK and
-// LOCATION_BLOCK references) the same way fillEntry cascades them: splice each
-// nested block's resolved markup in first, then fill the remaining scalar
-// fields. `fields` are already-escaped values keyed by the block's own
-// placeholder names (COMPANY, CONTEXT, LOCATION, ...).
+// resolving its own nested block tokens (e.g. COMPANY_ROW's CONTEXT_BLOCK
+// reference) the same way fillEntry cascades them: splice each nested
+// block's resolved markup in first, then fill the remaining scalar fields.
+// `fields` are already-escaped values keyed by the block's own placeholder
+// names (COMPANY, CONTEXT, PERIOD, ...); a name with no matching `{name}_BLOCK`
+// is just a plain token, filled directly.
 function renderStandaloneBlock(blocks, blockName, fields) {
   const block = blocks.get(blockName);
   if (!block) return null;
