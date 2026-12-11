@@ -780,9 +780,23 @@ export function normalizeClaim(claim) {
     .trim();
 }
 
-/** Normalize a non-metric fact and remove terminal punctuation. */
+/**
+ * Normalize a non-metric fact and remove terminal punctuation.
+ *
+ * Also strips a LEADING ";", ":", "," or a "." not immediately followed by a
+ * letter or digit. stripMarkup turns an HTML block boundary (`</li><li>`,
+ * `</div><div>`) into ". ", and a claim fragment that starts right at that
+ * boundary carries the stray ". " into its value — "0 to 1 financial
+ * platforms" becomes ". 0 to 1 financial platforms", which then fails to
+ * match the same phrase, unpunctuated, in cv.md, and a true claim blocks as
+ * invented. A "." that IS followed by a letter or digit opens a dotted name
+ * (".NET") and is left alone.
+ */
 function normalizeFact(value) {
-  return normalizeClaim(value).replace(/[.;:,]+$/g, '').trim();
+  return normalizeClaim(value)
+    .replace(/[.;:,]+$/g, '')
+    .replace(/^(?:[;:,]|\.(?![\p{L}\p{N}])|\s)+/u, '')
+    .trim();
 }
 
 /** Whether a raw (unnormalized) tool fragment looks like a real product name: Title Case, or carries a digit/version token (e.g. "n8n", "Python 3.11", "GPT-4"). */
