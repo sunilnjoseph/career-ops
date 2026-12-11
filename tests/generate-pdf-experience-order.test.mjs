@@ -79,6 +79,12 @@ expectOk('accepts year-only periods in descending order', () =>
 expectOk('accepts concurrent roles sharing a start month', () =>
   validateCvExperienceOrder(html(['Jan 2021 – Present', 'Jan 2021 – Apr 2022'])));
 
+expectOk('a still-active role stays on top of one that started later but already ended', () =>
+  validateCvExperienceOrder(html(['Aug 2025 – Present', 'Sep 2025 – Jan 2026'])));
+
+expectThrows('an ended role promoted above a still-active one that started earlier', () =>
+  validateCvExperienceOrder(html(['Sep 2025 – Jan 2026', 'Aug 2025 – Present'])));
+
 // --- Escape hatch ------------------------------------------------------------
 
 {

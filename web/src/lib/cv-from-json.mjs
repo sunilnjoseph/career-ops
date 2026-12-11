@@ -76,12 +76,21 @@ function runNode(dataRoot, args) {
 /**
  * @param {unknown} experience
  * @param {(period: string) => {year: number, month: number|null}|null} parseExperienceStart
+ * @param {(period: string) => boolean} [isOngoingPeriod] - Marks a role still
+ *   active ("... - Present"). Two founder ventures can overlap, and the one
+ *   still running outranks one that already ended regardless of which
+ *   started later (#tamara-pdf-order). Omit it and every role is treated as
+ *   ended, matching the pre-existing start-date-only behavior.
  */
-export function restoreNewestFirst(experience, parseExperienceStart) {
+export function restoreNewestFirst(experience, parseExperienceStart, isOngoingPeriod) {
   if (!Array.isArray(experience)) return { experience, reordered: false };
   const starts = experience.map((entry) => {
     if (!entry || typeof entry !== "object") return null;
     return parseExperienceStart(String(entry.dates ?? ""));
+  });
+  const ongoing = experience.map((entry) => {
+    if (!entry || typeof entry !== "object") return false;
+    return Boolean(isOngoingPeriod?.(String(entry.dates ?? "")));
   });
   const indexes = [];
   for (let i = 0; i < experience.length; i++) {
@@ -89,15 +98,26 @@ export function restoreNewestFirst(experience, parseExperienceStart) {
   }
   let inverted = false;
   for (let i = 1; i < indexes.length; i++) {
-    if (compareStart(starts[indexes[i - 1]], starts[indexes[i]]) < 0) inverted = true;
+    const prev = indexes[i - 1];
+    const cur = indexes[i];
+    if (compareRecency(starts[prev], ongoing[prev], starts[cur], ongoing[cur]) < 0) inverted = true;
   }
   if (!inverted) return { experience, reordered: false };
   const sorted = indexes
-    .map((index) => ({ entry: experience[index], start: starts[index] }))
-    .sort((a, b) => compareStart(b.start, a.start));
+    .map((index) => ({ entry: experience[index], start: starts[index], ongoing: ongoing[index] }))
+    .sort((a, b) => compareRecency(b.start, b.ongoing, a.start, a.ongoing));
   const next = experience.slice();
   indexes.forEach((slot, i) => { next[slot] = sorted[i].entry; });
   return { experience: next, reordered: true };
+}
+
+// A still-active role (aOngoing/bOngoing) is always more recent than an ended
+// one, independent of start date — same rule cv-experience-order.mjs enforces
+// on the rendered HTML, so the web pipeline can't "restore" an order that
+// guard would then reject.
+function compareRecency(a, aOngoing, b, bOngoing) {
+  if (aOngoing !== bOngoing) return aOngoing ? 1 : -1;
+  return compareStart(a, b);
 }
 
 function compareStart(a, b) {
@@ -198,7 +218,7 @@ export async function materializeTailoredCv({
   warnings.push(...titles.warnings);
 
   const orderMod = await loadCore(coreRoot, "cv-experience-order.mjs");
-  const restored = restoreNewestFirst(payload.experience, orderMod.parseExperienceStart);
+  const restored = restoreNewestFirst(payload.experience, orderMod.parseExperienceStart, orderMod.isOngoingPeriod);
   if (restored.reordered) {
     payload.experience = restored.experience;
     warnings.push("Experience roles were put back into newest-first order. Bullets can move inside a role. Roles stay in date order.");

@@ -77,6 +77,30 @@ test("restoreNewestFirst puts a later-starting role back above an earlier one", 
   assert.equal(sameYear.experience[0].company, "Initech");
 });
 
+test("restoreNewestFirst keeps a still-active role on top of one that started later but already ended", async () => {
+  const { parseExperienceStart, isOngoingPeriod } = await import(pathToFileURL(path.join(CORE, "cv-experience-order.mjs")).href);
+  const overlapping = [
+    { company: "PlanMyRounds", dates: "Aug 2025 - Present" },
+    { company: "Kiki", dates: "Sep 2025 - Jan 2026" },
+  ];
+  const result = restoreNewestFirst(overlapping, parseExperienceStart, isOngoingPeriod);
+  assert.equal(result.reordered, false);
+  assert.deepEqual(result.experience.map((entry) => entry.company), ["PlanMyRounds", "Kiki"]);
+
+  const scrambled = restoreNewestFirst([
+    { company: "Kiki", dates: "Sep 2025 - Jan 2026" },
+    { company: "PlanMyRounds", dates: "Aug 2025 - Present" },
+  ], parseExperienceStart, isOngoingPeriod);
+  assert.equal(scrambled.reordered, true);
+  assert.deepEqual(scrambled.experience.map((entry) => entry.company), ["PlanMyRounds", "Kiki"]);
+
+  // No isOngoingPeriod passed -> falls back to the old start-date-only
+  // behavior rather than throwing.
+  const noOngoingArg = restoreNewestFirst(overlapping, parseExperienceStart);
+  assert.equal(noOngoingArg.reordered, true);
+  assert.deepEqual(noOngoingArg.experience.map((entry) => entry.company), ["Kiki", "PlanMyRounds"]);
+});
+
 test("a JSON envelope builds HTML and warns on a drifted title without an ATS sibling", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "cv-json-"));
   const saved = {

@@ -109,6 +109,35 @@ function startsLater(a, b) {
   return a.month !== null && b.month !== null && a.month > b.month;
 }
 
+// English open-ended markers ("Present", "Current", "Ongoing", "To date").
+// MONTHS above is English-only too, so this stays in scope rather than
+// guessing at a foreign equivalent ("Presente", "heute") it would also have
+// to get right.
+const ONGOING_RE = /\b(?:present|current(?:ly)?|ongoing|to date|till date)\b/i;
+
+/**
+ * Whether a rendered job-period string marks the role as still active
+ * ("Aug 2025 - Present"), rather than ended.
+ *
+ * @param {string} period
+ * @returns {boolean}
+ */
+export function isOngoingPeriod(period) {
+  return typeof period === 'string' && ONGOING_RE.test(period);
+}
+
+/**
+ * Whether role `a` should be considered more recent than role `b` for
+ * reverse-chronological ordering. A still-active role outranks an ended one
+ * regardless of start date — two founder ventures can overlap, and the one
+ * still running is the more recent, even if it started a month after the one
+ * that has since wound down (#tamara-pdf-order).
+ */
+function isMoreRecent(a, b) {
+  if (a.ongoing !== b.ongoing) return a.ongoing;
+  return startsLater(a.start, b.start);
+}
+
 /** Whether a start tag's attribute text gives it the job-period class. */
 function hasJobPeriodClass(attributes) {
   for (const [, name, doubleQuoted, singleQuoted, unquoted] of attributes.matchAll(ATTRIBUTE_RE)) {
@@ -177,12 +206,12 @@ export function validateCvExperienceOrder(html, { allowNonChronological = false 
     do { prev = text; text = text.replace(/<[^>]*>/g, ''); } while (text !== prev);
     const raw = text.trim();
     const start = parseExperienceStart(raw);
-    if (start !== null) entries.push({ shown: displayPeriod(raw), start });
+    if (start !== null) entries.push({ shown: displayPeriod(raw), start, ongoing: isOngoingPeriod(raw) });
   }
   if (entries.length < 2) return;
 
   for (let i = 1; i < entries.length; i++) {
-    if (startsLater(entries[i].start, entries[i - 1].start)) {
+    if (isMoreRecent(entries[i], entries[i - 1])) {
       const order = entries.map(e => e.shown).join(' -> ');
       const message =
         `CV work experience is not in reverse-chronological order: "${entries[i].shown}" ` +

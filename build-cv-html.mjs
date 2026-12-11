@@ -131,6 +131,16 @@ function sanitizeUrl(url) {
   return escapeHtml(normalizeUrl(url));
 }
 
+// An experience entry's company name, wrapped in a link to companyUrl when
+// one is given — same pattern as a project's linked name below. companyUrl
+// is optional and omitted entirely renders the plain escaped name, byte-
+// identical to before this field existed.
+function companyLinkHtml(company, companyUrl) {
+  const text = escapeHtml(company || '');
+  const url = sanitizeUrl(companyUrl);
+  return url ? `<a href="${url}">${text}</a>` : text;
+}
+
 function sanitizeImageSrc(src) {
   if (typeof src !== 'string') return '';
   const value = src.trim();
@@ -539,7 +549,7 @@ function buildExperience(entries, partial) {
         : '';
       return `<div class="job">
     <div class="job-header">
-      <span class="job-company">${escapeHtml(e.company)}</span>
+      <span class="job-company">${companyLinkHtml(e.company, e.companyUrl)}</span>
       <span class="job-period">${escapeHtml(e.dates || e.period || '')}</span>
     </div>
     <div class="job-role">${escapeHtml(e.role)}</div>${context}${location}
@@ -577,7 +587,7 @@ ${bullets}
     // before COMPANY_ROW existed.
     const standaloneHeader = group.entries.length > 1 && blocks.has('COMPANY_ROW')
       ? renderStandaloneBlock(blocks, 'COMPANY_ROW', {
-          COMPANY: escapeHtml(group.company),
+          COMPANY: companyLinkHtml(group.company, group.entries[0].companyUrl),
           CONTEXT: escapeHtml(group.entries[0].context || ''),
           PERIOD: escapeHtml(groupLocation || combinedPeriod || ''),
         })
@@ -599,6 +609,7 @@ ${bullets}
       // row, blank for the rest, keeping each role's own location.
       const isGrouped = group.entries.length > 1;
       const company = isGrouped ? (standaloneHeader ? '' : (isHeader ? e.company || '' : '')) : (e.company || '');
+      const companyUrl = isGrouped ? (standaloneHeader ? '' : (isHeader ? e.companyUrl || '' : '')) : (e.companyUrl || '');
       const location = (isGrouped && standaloneHeader && groupLocation) ? '' : (e.location || '');
       const context = isGrouped
         ? (standaloneHeader ? '' : (isHeader ? [e.context, combinedPeriod].filter(Boolean).join(' · ') : ''))
@@ -608,7 +619,7 @@ ${bullets}
         ['CONTEXT_BLOCK', { value: escapeHtml(context), present: Boolean(context) }],
       ]);
       pieces.push(fillEntry(entryTemplate, blocks, {
-        COMPANY: escapeHtml(company),
+        COMPANY: companyLinkHtml(company, companyUrl),
         PERIOD: escapeHtml(e.dates || e.period || ''),
         ROLE: escapeHtml(e.role || ''),
         LOCATION: escapeHtml(location),
