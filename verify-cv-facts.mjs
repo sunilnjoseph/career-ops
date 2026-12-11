@@ -763,10 +763,18 @@ export function stripMarkup(text, { keepLineBreaks = false, keepBlankLines = fal
  * "1.250 million" reads as thousands - an ambiguity the comma branch already
  * carries in the mirror direction, and one no separator rule can resolve
  * without knowing the document's locale. allow_metrics covers the rest.
+ *
+ * An arrow is folded to the word it stands for ("0\u21921" / "0 to 1"), the same
+ * fold foldPdfPunctuation already applies when reading a rendered PDF back,
+ * so a claim spelled out in words still matches a source written with the
+ * arrow (or the reverse): cv.md's "0\u21921 product development" and a tailored
+ * CV's "0 to 1 product development" are the same fact, not an invented one.
  */
 export function normalizeClaim(claim) {
   return String(claim)
     .toLowerCase()
+    .replace(/\s*\u2192\s*/g, ' to ')
+    .replace(/\s*\u2190\s*/g, ' from ')
     .replace(/(\d)[,.\s\u00a0\u202f](?=\d{3}(?!\d))/g, '$1')
     .replace(/[,\s]+/g, ' ')
     .trim();
