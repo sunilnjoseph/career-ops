@@ -513,6 +513,17 @@ function groupPeriodLabel(groupEntries) {
   return `${oldest.start} – ${newest.end}`;
 }
 
+// The group's one shared location, when every role in it names the same
+// (trimmed) place — never a guess at which role's location "wins": a role
+// with a blank location, or one that differs from its neighbour even by
+// whitespace, returns null, and the caller keeps each role's own location
+// instead of collapsing two real places into one and losing the difference.
+function groupLocationLabel(groupEntries) {
+  const first = (groupEntries[0].location || '').trim();
+  if (!first) return null;
+  return groupEntries.every(e => (e.location || '').trim() === first) ? first : null;
+}
+
 function buildExperience(entries, partial) {
   if (!Array.isArray(entries) || entries.length === 0) return '';
   if (!partial) {
@@ -544,25 +555,31 @@ ${bullets}
   const pieces = [];
   for (const group of groups) {
     const combinedPeriod = groupPeriodLabel(group.entries);
+    // Every role in the group sitting in the same place earns the header's
+    // right-hand slot instead: PERIOD then moves down to sit with each
+    // role's own designation, and no role repeats a location the header
+    // already shows. A group whose roles are in different places (Bangalore
+    // vs. Hong Kong & Bengaluru, before cv.md gave Xalts one shared office)
+    // falls back to the combined period there instead, same as before this
+    // existed, rather than collapsing two real locations into one and
+    // losing the difference.
+    const groupLocation = group.entries.length > 1 ? groupLocationLabel(group.entries) : null;
     // A pack that defines COMPANY_ROW (the sunil pack does) gets the company
-    // name, context, and combined period rendered once, standalone, above
+    // name, context, and the slot above rendered once, standalone, above
     // every role in the group — so two roles at one company read as one
     // heading with two entries under it, not two separate company lines.
-    // The period sits in the row's right-hand slot, the same slot every
+    // That slot sits in the row's right-hand position, the same slot every
     // designation row uses, rather than folded into the left-hand context
-    // text: that's what makes it read as a date next to a date-shaped field
-    // instead of a date stuffed into the company name (#xalts-row-order
-    // follow-up). Location is never hoisted into the header, since a
-    // multi-role group's roles can sit in different places (Bangalore vs.
-    // Hong Kong & Bengaluru here) — each role keeps its own location, exactly
-    // as an ungrouped entry would. A pack without a COMPANY_ROW block falls
+    // text: that's what makes it read as a date (or place) next to a
+    // date-shaped field instead of stuffed into the company name
+    // (#xalts-row-order follow-up). A pack without a COMPANY_ROW block falls
     // back to folding the company into the first role's own row, same as
     // before COMPANY_ROW existed.
     const standaloneHeader = group.entries.length > 1 && blocks.has('COMPANY_ROW')
       ? renderStandaloneBlock(blocks, 'COMPANY_ROW', {
           COMPANY: escapeHtml(group.company),
           CONTEXT: escapeHtml(group.entries[0].context || ''),
-          PERIOD: escapeHtml(combinedPeriod || ''),
+          PERIOD: escapeHtml(groupLocation || combinedPeriod || ''),
         })
       : null;
     if (standaloneHeader) pieces.push(`${standaloneHeader}\n  <div class="gap-sm"></div>`);
@@ -573,13 +590,16 @@ ${bullets}
         : '';
       // With a standalone header already carrying the company/context, every
       // role in the group leaves its own COMPANY/CONTEXT blank but keeps its
-      // own LOCATION, since a header never carries one. Without a standalone
-      // header (no COMPANY_ROW block), fall back to the old behavior: fold
-      // company + combined period into the first role's own row, blank for
-      // the rest, keeping each role's own location.
+      // own LOCATION — unless that location is the one the header's
+      // right-hand slot already shows, in which case repeating it here would
+      // be the location sitting next to the designation alongside the
+      // period, which hoisting it to the header exists to avoid. Without a
+      // standalone header (no COMPANY_ROW block), fall back to the old
+      // behavior: fold company + combined period into the first role's own
+      // row, blank for the rest, keeping each role's own location.
       const isGrouped = group.entries.length > 1;
       const company = isGrouped ? (standaloneHeader ? '' : (isHeader ? e.company || '' : '')) : (e.company || '');
-      const location = e.location || '';
+      const location = (isGrouped && standaloneHeader && groupLocation) ? '' : (e.location || '');
       const context = isGrouped
         ? (standaloneHeader ? '' : (isHeader ? [e.context, combinedPeriod].filter(Boolean).join(' · ') : ''))
         : (e.context || '');
