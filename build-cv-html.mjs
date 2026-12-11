@@ -544,34 +544,72 @@ ${bullets}
   const pieces = [];
   for (const group of groups) {
     const combinedPeriod = groupPeriodLabel(group.entries);
+    // A pack that defines COMPANY_ROW (the sunil pack does) gets the company
+    // name, context, and the first role's location rendered once, standalone,
+    // above every role in the group — so two roles at one company read as one
+    // heading with two entries under it, not two separate company lines. A
+    // pack without that block falls back to folding the company into the
+    // first role's own row, same as before COMPANY_ROW existed.
+    const standaloneHeader = group.entries.length > 1 && blocks.has('COMPANY_ROW')
+      ? renderStandaloneBlock(blocks, 'COMPANY_ROW', {
+          COMPANY: escapeHtml(group.company),
+          CONTEXT: escapeHtml([group.entries[0].context, combinedPeriod].filter(Boolean).join(' · ')),
+          LOCATION: escapeHtml(group.entries[0].location || ''),
+        })
+      : null;
+    if (standaloneHeader) pieces.push(`${standaloneHeader}\n  <div class="gap-sm"></div>`);
     group.entries.forEach((e, idx) => {
       const isHeader = idx === 0;
       const bullets = Array.isArray(e.bullets)
         ? e.bullets.filter(Boolean).map(b => `<li>${escapeHtml(b)}</li>`).join('\n    ')
         : '';
-      // Only the first role in a multi-role group carries the company name
-      // and, when it parses, the combined period folded into the context
-      // text ("..., Accel-backed · Jun 2023 - Jul 2025"). Later roles in the
-      // same group leave COMPANY/CONTEXT blank so the company isn't repeated,
-      // while keeping their own role, period, location, and bullets intact.
-      const context = isHeader
-        ? (combinedPeriod ? [e.context, combinedPeriod].filter(Boolean).join(' · ') : (e.context || ''))
-        : '';
+      // With a standalone header already carrying the company/context/location,
+      // every role in the group leaves its own COMPANY/CONTEXT/LOCATION blank.
+      // Without one (no COMPANY_ROW block), fall back to the old behavior: fold
+      // company + combined period into the first role's own row, blank for the
+      // rest, keeping each role's own location.
+      const isGrouped = group.entries.length > 1;
+      const company = isGrouped ? (standaloneHeader ? '' : (isHeader ? e.company || '' : '')) : (e.company || '');
+      const location = isGrouped && standaloneHeader && isHeader ? '' : (e.location || '');
+      const context = isGrouped
+        ? (standaloneHeader ? '' : (isHeader ? [e.context, combinedPeriod].filter(Boolean).join(' · ') : ''))
+        : (e.context || '');
       const blockValues = new Map([
-        ['LOCATION_BLOCK', { value: escapeHtml(e.location || ''), present: Boolean(e.location) }],
+        ['LOCATION_BLOCK', { value: escapeHtml(location), present: Boolean(location) }],
         ['CONTEXT_BLOCK', { value: escapeHtml(context), present: Boolean(context) }],
       ]);
       pieces.push(fillEntry(entryTemplate, blocks, {
-        COMPANY: isHeader ? escapeHtml(e.company || '') : '',
+        COMPANY: escapeHtml(company),
         PERIOD: escapeHtml(e.dates || e.period || ''),
         ROLE: escapeHtml(e.role || ''),
-        LOCATION: escapeHtml(e.location || ''),
+        LOCATION: escapeHtml(location),
         CONTEXT: escapeHtml(context),
         BULLETS: bullets,
       }, blockValues));
     });
   }
   return pieces.join('\n  ');
+}
+
+// Render a named block's markup standalone, outside of any fillEntry() call,
+// resolving its own nested block tokens (e.g. COMPANY_ROW's CONTEXT_BLOCK and
+// LOCATION_BLOCK references) the same way fillEntry cascades them: splice each
+// nested block's resolved markup in first, then fill the remaining scalar
+// fields. `fields` are already-escaped values keyed by the block's own
+// placeholder names (COMPANY, CONTEXT, LOCATION, ...).
+function renderStandaloneBlock(blocks, blockName, fields) {
+  const block = blocks.get(blockName);
+  if (!block) return null;
+  let markup = block.present;
+  for (const name of Object.keys(fields)) {
+    const nestedName = `${name}_BLOCK`;
+    const nested = blocks.get(nestedName);
+    if (!nested || !markup.includes(`{{${nestedName}}}`)) continue;
+    const value = fields[name];
+    const resolved = value ? fillTemplateTokens(nested.present, { [nestedName]: value, [name]: value }) : nested.absent;
+    markup = fillTemplateTokens(markup, { [nestedName]: resolved });
+  }
+  return fillTemplateTokens(markup, fields);
 }
 
 function buildProjects(entries, partial) {
