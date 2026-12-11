@@ -21,6 +21,7 @@ test("web PDF tailoring tells the agent a still-active role outranks a later-sta
   const prompt = buildPrompt(args);
   assert.match(prompt, /still-active role outranks one that (?:has )?already ended/i);
   assert.match(prompt, /companyUrl from that company's own cv\.md heading link/i);
+  assert.match(prompt, /bare URL on its own line directly under the heading/i);
   assert.match(prompt, /never invent or guess a company URL/i);
 });
 
