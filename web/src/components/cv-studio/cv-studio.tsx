@@ -102,7 +102,7 @@ function Studio({ n, data, reference }: { n: string; data: Loaded; reference: St
   const [save, setSave] = useState<SaveState>(rejectedOnLoad ? { kind: "failed", error: data.pdfExport?.error ?? "Saving failed." } : { kind: "idle" });
   const [autosaveError, setAutosaveError] = useState<string | null>(null);
   const resolved = useMemo(() => resolveStudio(doc, edits), [doc, edits]);
-  const html = useMemo(() => renderBlocks(tree, resolved.view, { added: resolved.added }), [tree, resolved]);
+  const html = useMemo(() => renderBlocks(tree, resolved.view, { added: resolved.added, addedTags: resolved.addedTags }), [tree, resolved]);
   const tailoredPresent = useMemo(() => resolveStudio(doc, emptyEdits(doc.sourceHash)).coverage.present, [doc]);
   const dropped = tailoredPresent.filter((k) => resolved.coverage.missing.includes(k));
 

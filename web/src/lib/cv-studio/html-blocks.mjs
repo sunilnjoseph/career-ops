@@ -9,7 +9,7 @@
  * fills.
  *
  * @typedef {{id: string, start: number, end: number, inner: [number, number], text: string}} Bullet
- * @typedef {{id: string, kind: "entry"|"tag"|"text", label: string, start: number, end: number, bullets: Bullet[]}} Item
+ * @typedef {{id: string, kind: "entry"|"tag"|"text", label: string, start: number, end: number, inner?: [number, number], bullets: Bullet[]}} Item
  * @typedef {{id: string, title: string, kind: SectionKind, start: number, end: number, items: Item[]}} Section
  * @typedef {"summary"|"competencies"|"experience"|"projects"|"education"|"skills"|"other"} SectionKind
  * @typedef {{html: string, sections: Section[]}} BlockTree
@@ -121,7 +121,7 @@ export function parseBlocks(html) {
         items = [{ id: `${id}i0`, kind: "text", label: title, start: t.start, end: t.end, bullets: [{ id: `${id}i0b0`, start: t.start, end: t.end, inner, text: htmlText(html.slice(...inner)) }] }];
       }
     } else if (kind === "competencies") {
-      items = elementsWithClass(html, el.open, el.end, "span", "competency-tag").map((t, k) => ({ id: `${id}i${k}`, kind: "tag", label: htmlText(html.slice(t.open, t.end)), start: t.start, end: t.end, bullets: [] }));
+      items = elementsWithClass(html, el.open, el.end, "span", "competency-tag").map((t, k) => ({ id: `${id}i${k}`, kind: "tag", label: htmlText(html.slice(t.open, t.end)), start: t.start, end: t.end, inner: innerOf(t, "span"), bullets: [] }));
     } else {
       const cls = ENTRY_CLASSES.find((c) => new RegExp(`class="${c}"`).test(body));
       if (cls) {
@@ -166,8 +166,9 @@ function renderRange(html, start, end, children, ordered, hidden, renderChild) {
 }
 
 /**
- * A bullet that is not in the tailored HTML (one the tailor dropped and the
- * user added back). Its id takes part in `view.order` like a source bullet's.
+ * A bullet or a competency tag that is not in the tailored HTML — one the
+ * tailor dropped and the user added back, or one the user typed from
+ * scratch. Its id takes part in `view.order` like a source block's.
  *
  * @typedef {{id: string, text: string}} AddedBullet
  */
@@ -175,8 +176,12 @@ function renderRange(html, start, end, children, ordered, hidden, renderChild) {
 /**
  * @param {BlockTree} tree
  * @param {BlockView} view
- * @param {{added?: Record<string, AddedBullet[]>}} [extra] new bullets for an entry, by item id;
- *   placed by `view.order`, after the source bullets when the order does not name them
+ * @param {{added?: Record<string, AddedBullet[]>, addedTags?: Record<string, AddedBullet[]>}} [extra]
+ *   `added`: new bullets for an entry, by item id. `addedTags`: new competency
+ *   tags for a section, by section id. Both are placed by `view.order`, after
+ *   the source blocks when the order does not name them, and both need at
+ *   least one source block in the same parent to anchor the insertion on —
+ *   there is no boundary to splice into an empty item or section.
  * @returns {string}
  */
 export function renderBlocks(tree, view, extra = {}) {
@@ -187,6 +192,10 @@ export function renderBlocks(tree, view, extra = {}) {
     return html.slice(b.start, b.inner[0]) + escapeHtml(text) + html.slice(b.inner[1], b.end);
   };
   const renderItem = (item) => {
+    if (item.inner) {
+      const text = view.text[item.id];
+      if (text !== undefined) return html.slice(item.start, item.inner[0]) + escapeHtml(text) + html.slice(item.inner[1], item.end);
+    }
     if (!item.bullets.length) return html.slice(item.start, item.end);
     const added = item.kind === "entry" ? (extra.added?.[item.id] ?? []).filter((a) => a.text.trim()) : [];
     if (!added.length) return renderRange(html, item.start, item.end, item.bullets, arrange(item.bullets, view.order[item.id]), view.hidden, renderBullet);
@@ -198,7 +207,12 @@ export function renderBlocks(tree, view, extra = {}) {
   };
   const renderSection = (s) => {
     if (s.items.length && s.items.every((i) => view.hidden.has(i.id))) return "";
-    return renderRange(html, s.start, s.end, s.items, arrange(s.items, view.order[s.id]), view.hidden, renderItem);
+    const addedTags = s.kind === "competencies" ? (extra.addedTags?.[s.id] ?? []).filter((a) => a.text.trim()) : [];
+    if (!addedTags.length) return renderRange(html, s.start, s.end, s.items, arrange(s.items, view.order[s.id]), view.hidden, renderItem);
+    const fresh = addedTags.map((a) => ({ id: a.id, markup: `<span class="competency-tag">${escapeHtml(a.text)}</span>` }));
+    /** @type {(Item | {id: string, markup: string})[]} */
+    const all = [...s.items, ...fresh];
+    return renderRange(html, s.start, s.end, s.items, arrange(all, view.order[s.id]), view.hidden, (c) => ("markup" in c ? c.markup : renderItem(c)));
   };
   return renderRange(html, 0, html.length, tree.sections, arrange(tree.sections, view.order.root), view.hidden, renderSection);
 }

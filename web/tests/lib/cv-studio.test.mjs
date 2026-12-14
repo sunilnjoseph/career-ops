@@ -444,3 +444,95 @@ test("wordDiff keeps a short unchanged run between two insertions out of both ch
     { op: "ins", text: " delta" },
   ]);
 });
+
+test("a freshly typed bullet (not from cv.md) renders into its entry and moves like any other", () => {
+  const { tree, doc } = studio();
+  let edits = studioReducer(emptyEdits("h1"), { type: "add", item: "s2i0", id: "new1", text: "Shipped a thing", keywords: ["Kubernetes"] }, doc);
+  edits = studioReducer(edits, { type: "move", parent: "s2i0", id: "new1", by: -1, siblings: ["s2i0b0", "s2i0b1", "s2i0b2", "new1"] }, doc);
+  assert.deepEqual(edits.order.s2i0, ["s2i0b0", "s2i0b1", "new1", "s2i0b2"]);
+  const resolved = resolveStudio(doc, edits);
+  assert.deepEqual(resolved.added.s2i0, [{ id: "new1", text: "Shipped a thing" }]);
+  assert.ok(resolved.coverage.present.includes("Kubernetes"), "a typed bullet's own keywords count toward coverage");
+  const html = renderBlocks(tree, resolved.view, { added: resolved.added });
+  assert.deepEqual(visibleBullets(html).slice(1, 5), [
+    "Led MLOps platform team (3 engineers): model registry, feature store",
+    "Designed fraud pipeline on Kafka & Flink",
+    "Shipped a thing",
+    "Mentored new engineers in Python",
+  ]);
+});
+
+test("editAdded changes a typed bullet's own text and removeAdded drops it and its order entry", () => {
+  const { doc } = studio();
+  let edits = studioReducer(emptyEdits("h1"), { type: "add", item: "s2i0", id: "new1", text: "First draft", keywords: [] }, doc);
+  edits = studioReducer(edits, { type: "editAdded", item: "s2i0", id: "new1", text: "Second draft", keywords: ["Python"] }, doc);
+  assert.deepEqual(edits.added.s2i0, [{ id: "new1", text: "Second draft", keywords: ["Python"] }]);
+  edits = studioReducer(edits, { type: "move", parent: "s2i0", id: "new1", by: -1, siblings: ["s2i0b0", "s2i0b1", "s2i0b2", "new1"] }, doc);
+  edits = studioReducer(edits, { type: "removeAdded", item: "s2i0", id: "new1" }, doc);
+  assert.deepEqual(edits.added.s2i0, []);
+  assert.ok(!edits.order.s2i0.includes("new1"), "a removed bullet is dropped from the saved order too");
+  assert.deepEqual(resolveStudio(doc, edits).added, {});
+});
+
+test("a typed bullet needs an existing source bullet in the entry to anchor on, like an added-back one", () => {
+  const html = HTML.replace(/<ul>\s*<li>Built NLP pipeline<\/li>\s*<\/ul>/, "");
+  const tree = parseBlocks(html);
+  const item = tree.sections[2].items[1];
+  const view = { hidden: new Set(), order: {}, text: {} };
+  const out = renderBlocks(tree, view, { added: { [item.id]: [{ id: "x", text: "Shipped a thing" }] } });
+  assert.equal(out, html, "with no source bullet to splice against, a typed bullet is silently dropped");
+});
+
+test("addTag renders a new competency pill alongside the source ones", () => {
+  const { tree, doc } = studio();
+  const edits = studioReducer(emptyEdits("h1"), { type: "addTag", section: "s1", id: "tagA", text: "LangChain", keywords: ["LangChain"] }, doc);
+  const resolved = resolveStudio(doc, edits);
+  assert.deepEqual(resolved.addedTags.s1, [{ id: "tagA", text: "LangChain" }]);
+  const html = renderBlocks(tree, resolved.view, { added: resolved.added, addedTags: resolved.addedTags });
+  assert.deepEqual(
+    parseBlocks(html).sections[1].items.map((i) => i.label),
+    ["MLOps", "Kubernetes", "LangChain"],
+  );
+});
+
+test("editTag changes a typed skill's own text and removeTag drops it", () => {
+  const { tree, doc } = studio();
+  let edits = studioReducer(emptyEdits("h1"), { type: "addTag", section: "s1", id: "tagA", text: "LangChain", keywords: [] }, doc);
+  edits = studioReducer(edits, { type: "editTag", section: "s1", id: "tagA", text: "LlamaIndex", keywords: [] }, doc);
+  assert.deepEqual(edits.addedTags.s1, [{ id: "tagA", text: "LlamaIndex", keywords: [] }]);
+  let resolved = resolveStudio(doc, edits);
+  assert.deepEqual(parseBlocks(renderBlocks(tree, resolved.view, { added: resolved.added, addedTags: resolved.addedTags })).sections[1].items.map((i) => i.label), ["MLOps", "Kubernetes", "LlamaIndex"]);
+
+  edits = studioReducer(edits, { type: "removeTag", section: "s1", id: "tagA" }, doc);
+  assert.deepEqual(edits.addedTags.s1, []);
+  resolved = resolveStudio(doc, edits);
+  assert.deepEqual(resolved.addedTags, {});
+});
+
+test("use retexts an existing competency tag in place, the same mechanism bullets use", () => {
+  const { tree, doc } = studio();
+  const edits = studioReducer(emptyEdits("h1"), { type: "use", id: "s1i0", use: { kind: "custom", text: "Applied ML", keywords: ["MLOps"] } }, doc);
+  const resolved = resolveStudio(doc, edits);
+  assert.equal(resolved.view.text.s1i0, "Applied ML");
+  const html = renderBlocks(tree, resolved.view, { added: resolved.added, addedTags: resolved.addedTags });
+  assert.deepEqual(
+    parseBlocks(html).sections[1].items.map((i) => i.label),
+    ["Applied ML", "Kubernetes"],
+  );
+});
+
+test("reset clears typed bullets and typed skills, and isUntouched sees them", () => {
+  const { doc } = studio();
+  let edits = studioReducer(emptyEdits("h1"), { type: "add", item: "s2i0", id: "new1", text: "x", keywords: [] }, doc);
+  edits = studioReducer(edits, { type: "addTag", section: "s1", id: "tagA", text: "y", keywords: [] }, doc);
+  assert.notDeepEqual(edits, emptyEdits("h1"));
+  edits = studioReducer(edits, { type: "reset" }, doc);
+  assert.deepEqual(edits, emptyEdits("h1"));
+});
+
+test("parseEdits round-trips added and addedTags, and drops a malformed entry", () => {
+  const raw = { v: 1, sourceHash: "h1", added: { s2i0: [{ id: "new1", text: "x", keywords: ["Python"] }, { id: 7, text: "bad" }] }, addedTags: { s1: [{ id: "tagA", text: "y" }] } };
+  const parsed = parseEdits(raw, "h1");
+  assert.deepEqual(parsed.edits.added, { s2i0: [{ id: "new1", text: "x", keywords: ["Python"] }] });
+  assert.deepEqual(parsed.edits.addedTags, { s1: [{ id: "tagA", text: "y", keywords: [] }] });
+});

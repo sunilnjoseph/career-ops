@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Eye, EyeOff, Loader2, Pencil, Plus, Sparkles, TriangleAlert, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Eye, EyeOff, Loader2, Pencil, Plus, Sparkles, TriangleAlert, Undo2, X } from "lucide-react";
 import { readSavedCliId } from "@/lib/saved-cli";
 import { cn } from "@/lib/cn";
 import { arrange } from "@/lib/cv-studio/html-blocks.mjs";
@@ -9,13 +9,22 @@ import { bulletShown, restoredId, wordDiff, type StudioAction, type StudioBullet
 
 type Dispatch = (a: StudioAction) => void;
 /** A bullet the tailor dropped and the user added back; `index` points into the item's `restorable`. */
-type AddedRow = { id: string; index: number; text: string };
+type RestoredRow = { id: string; index: number; text: string };
+/** A bullet or a skill the user typed from scratch, with no source in cv.md. */
+type CustomRow = { id: string; custom: true; text: string };
 
 // Below this overlap a word diff is mostly red and green; the original reads better as its own line.
 const REWRITE_FLOOR = 0.45;
 type Common = { n: string; edits: StudioEdits; hidden: Set<string>; dispatch: Dispatch };
 
 const iconButton = "inline-flex size-7 items-center justify-center rounded-md text-faint transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-30 max-sm:size-11";
+
+/** Keywords for a piece of user-typed text, via the same endpoint the bullet editor uses. Empty on any failure. */
+async function fetchKeywords(n: string, text: string): Promise<string[]> {
+  return fetch(`/api/cv-studio/${encodeURIComponent(n)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "keywords", text }) })
+    .then((r) => (r.ok ? (r.json() as Promise<{ keywords: string[] }>) : { keywords: [] }))
+    .then((b) => b.keywords, () => []);
+}
 
 function MoveButtons({ parent, id, siblings, first, last, dispatch, label }: { parent: string; id: string; siblings: string[]; first: boolean; last: boolean; dispatch: Dispatch; label: string }) {
   return (
@@ -38,10 +47,111 @@ function HideButton({ id, hidden, dispatch, label }: { id: string; hidden: boole
   );
 }
 
+function TagPill({ n, sectionId, id, label, isAdded, isHidden, dispatch }: { n: string; sectionId: string; id: string; label: string; isAdded: boolean; isHidden: boolean; dispatch: Dispatch }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(label);
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    if (busy) return;
+    const text = draft.trim();
+    if (!text || text === label) return setEditing(false);
+    setBusy(true);
+    const keywords = await fetchKeywords(n, text);
+    dispatch(isAdded ? { type: "editTag", section: sectionId, id, text, keywords } : { type: "use", id, use: { kind: "custom", text, keywords } });
+    setBusy(false);
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-brand/40 bg-background px-1 py-0.5">
+        <input
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") save();
+            if (e.key === "Escape") setEditing(false);
+          }}
+          aria-label="Edit skill wording"
+          className="w-28 rounded-md border border-border bg-background px-1.5 py-0.5 text-xs text-foreground focus:border-brand focus:outline-none"
+        />
+        <button disabled={busy} aria-label="Use this wording" onClick={save} className="rounded-full bg-brand p-0.5 text-brand-foreground disabled:opacity-60">
+          <Check className="size-3" />
+        </button>
+        <button aria-label="Cancel" onClick={() => setEditing(false)} className="rounded-full p-0.5 text-muted hover:text-foreground">
+          <X className="size-3" />
+        </button>
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={cn(
+        "group inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+        isHidden ? "border-dashed border-border text-faint line-through" : isAdded ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300" : "border-brand/30 bg-brand-soft text-brand-text",
+      )}
+    >
+      <button aria-pressed={!isHidden} disabled={isAdded} onClick={() => dispatch({ type: "toggle", id })} title={isAdded ? "Not in your base CV. Make sure it is true before you send it." : undefined}>
+        {label}
+      </button>
+      <button aria-label="Edit skill wording" onClick={() => { setDraft(label); setEditing(true); }} className="opacity-60 hover:opacity-100">
+        <Pencil className="size-2.5" />
+      </button>
+      {isAdded && (
+        <button aria-label="Remove skill" onClick={() => dispatch({ type: "removeTag", section: sectionId, id })} className="opacity-60 hover:opacity-100">
+          <X className="size-2.5" />
+        </button>
+      )}
+    </span>
+  );
+}
+
+function AddTagForm({ n, sectionId, dispatch }: { n: string; sectionId: string; dispatch: Dispatch }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const add = async () => {
+    const value = text.trim();
+    if (!value || busy) return;
+    setBusy(true);
+    const keywords = await fetchKeywords(n, value);
+    dispatch({ type: "addTag", section: sectionId, id: crypto.randomUUID(), text: value, keywords });
+    setText("");
+    setBusy(false);
+  };
+
+  return (
+    <form
+      className="inline-flex items-center gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        add();
+      }}
+    >
+      <input
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        maxLength={60}
+        placeholder="Add skill"
+        aria-label="New skill"
+        className="w-24 rounded-full border border-dashed border-border bg-background px-2.5 py-0.5 text-xs text-foreground focus:border-brand focus:outline-none"
+      />
+      <button type="submit" disabled={busy || !text.trim()} aria-label="Add skill" className="inline-flex size-6 items-center justify-center rounded-full text-faint hover:bg-surface-hover hover:text-foreground disabled:opacity-30">
+        {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+      </button>
+    </form>
+  );
+}
+
 export function SectionCard({ section, siblings, first, last, ...common }: Common & { section: StudioSection; siblings: string[]; first: boolean; last: boolean }) {
-  const { hidden, dispatch, edits } = common;
+  const { n, hidden, dispatch, edits } = common;
   const isHidden = hidden.has(section.id);
   const items = arrange(section.items, edits.order[section.id]);
+  const addedTags = edits.addedTags[section.id] ?? [];
+  const tagRows = arrange([...items, ...addedTags.map((t) => ({ id: t.id, custom: true as const, text: t.text }))] as (StudioItem | CustomRow)[], edits.order[section.id]);
   return (
     <section aria-label={section.title} className={cn("rounded-2xl border border-border bg-surface/40 px-4 py-3 transition-opacity", isHidden && "opacity-50")}>
       <header className="flex items-center gap-1">
@@ -50,17 +160,15 @@ export function SectionCard({ section, siblings, first, last, ...common }: Commo
         <HideButton id={section.id} hidden={isHidden} dispatch={dispatch} label={`${section.title} section`} />
       </header>
       {!isHidden && section.kind === "competencies" && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {items.map((t) => (
-            <button
-              key={t.id}
-              aria-pressed={!hidden.has(t.id)}
-              onClick={() => dispatch({ type: "toggle", id: t.id })}
-              className={cn("rounded-full border px-2.5 py-0.5 text-xs transition-colors", hidden.has(t.id) ? "border-dashed border-border text-faint line-through" : "border-brand/30 bg-brand-soft text-brand-text")}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {tagRows.map((t) =>
+            "custom" in t ? (
+              <TagPill key={t.id} n={n} sectionId={section.id} id={t.id} label={t.text} isAdded isHidden={false} dispatch={dispatch} />
+            ) : (
+              <TagPill key={t.id} n={n} sectionId={section.id} id={t.id} label={t.label} isAdded={false} isHidden={hidden.has(t.id)} dispatch={dispatch} />
+            ),
+          )}
+          <AddTagForm n={n} sectionId={section.id} dispatch={dispatch} />
         </div>
       )}
       {!isHidden && section.kind !== "competencies" && (
@@ -75,12 +183,14 @@ export function SectionCard({ section, siblings, first, last, ...common }: Commo
 }
 
 function ItemBlock({ item, section, siblings, first, last, ...common }: Common & { item: StudioItem; section: StudioSection; siblings: string[]; first: boolean; last: boolean }) {
-  const { hidden, dispatch, edits } = common;
+  const { n, hidden, dispatch, edits } = common;
   const isHidden = hidden.has(item.id);
   const restored = edits.restored[item.id] ?? [];
-  // Added-back bullets join the tailored ones in one ordered list, so they move like any other.
-  const added: AddedRow[] = restored.filter((idx) => item.restorable[idx]).map((idx) => ({ id: restoredId(item.id, idx), index: idx, text: item.restorable[idx].text }));
-  const rows = arrange([...item.bullets, ...added] as (StudioBullet | AddedRow)[], edits.order[item.id]);
+  const custom = edits.added[item.id] ?? [];
+  // Added-back and freshly typed bullets join the tailored ones in one ordered list, so they move like any other.
+  const added: RestoredRow[] = restored.filter((idx) => item.restorable[idx]).map((idx) => ({ id: restoredId(item.id, idx), index: idx, text: item.restorable[idx].text }));
+  const typed: CustomRow[] = custom.map((c) => ({ id: c.id, custom: true, text: c.text }));
+  const rows = arrange([...item.bullets, ...added, ...typed] as (StudioBullet | RestoredRow | CustomRow)[], edits.order[item.id]);
   const rowIds = rows.map((r) => r.id);
   const movable = item.kind === "entry";
   const showHeader = item.kind === "entry";
@@ -104,6 +214,8 @@ function ItemBlock({ item, section, siblings, first, last, ...common }: Common &
                   <Undo2 className="size-3.5" />
                 </button>
               </li>
+            ) : "custom" in b ? (
+              <CustomBulletRow key={b.id} n={n} itemId={item.id} id={b.id} text={b.text} siblings={rowIds} first={k === 0} last={k === rows.length - 1} movable={movable} dispatch={dispatch} />
             ) : (
               <BulletRow key={b.id} bullet={b} parent={item.id} siblings={rowIds} first={k === 0} last={k === rows.length - 1} movable={movable} {...common} />
             ),
@@ -121,6 +233,8 @@ function ItemBlock({ item, section, siblings, first, last, ...common }: Common &
               </li>
             ),
           )}
+          {/* The renderer anchors a new bullet on the item's first source bullet, same constraint as "Add back" above. */}
+          {movable && item.bullets.length > 0 && <AddBulletForm n={n} itemId={item.id} dispatch={dispatch} />}
         </ul>
       )}
     </div>
@@ -140,9 +254,7 @@ function BulletRow({ n, bullet, parent, siblings, first, last, movable, edits, h
     const text = draft.trim();
     if (!text || text === shown.text) return setEditing(false);
     setBusy(true);
-    const keywords = await fetch(`/api/cv-studio/${encodeURIComponent(n)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "keywords", text }) })
-      .then((r) => (r.ok ? (r.json() as Promise<{ keywords: string[] }>) : { keywords: [] }))
-      .then((b) => b.keywords, () => []);
+    const keywords = await fetchKeywords(n, text);
     dispatch({ type: "use", id: bullet.id, use: { kind: "custom", text, keywords } });
     setBusy(false);
     setEditing(false);
@@ -229,6 +341,122 @@ function BulletRow({ n, bullet, parent, siblings, first, last, movable, edits, h
         {movable && <HideButton id={bullet.id} hidden={isHidden} dispatch={dispatch} label="bullet" />}
       </div>
       {rewriting && <RewritePanel n={n} bullet={bullet} current={shown.text} onUse={(text, keywords) => { dispatch({ type: "use", id: bullet.id, use: { kind: "custom", text, keywords } }); setRewriting(false); }} />}
+    </li>
+  );
+}
+
+function CustomBulletRow({ n, itemId, id, text, siblings, first, last, movable, dispatch }: { n: string; itemId: string; id: string; text: string; siblings: string[]; first: boolean; last: boolean; movable: boolean; dispatch: Dispatch }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(text);
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    if (busy) return;
+    const value = draft.trim();
+    if (!value || value === text) return setEditing(false);
+    setBusy(true);
+    const keywords = await fetchKeywords(n, value);
+    dispatch({ type: "editAdded", item: itemId, id, text: value, keywords });
+    setBusy(false);
+    setEditing(false);
+  };
+
+  return (
+    <li data-bullet={id} className="group rounded-lg border border-transparent px-3 py-2 text-sm transition-colors hover:border-border">
+      {editing ? (
+        <div>
+          <textarea
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
+              if (e.key === "Escape") setEditing(false);
+            }}
+            rows={3}
+            aria-label="Edit bullet"
+            className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:border-brand focus:outline-none"
+          />
+          <div className="mt-1.5 flex gap-2">
+            <button disabled={busy} onClick={save} className="rounded-full bg-brand px-3 py-0.5 text-xs font-medium text-brand-foreground disabled:opacity-60">
+              Use this wording
+            </button>
+            <button onClick={() => setEditing(false)} className="rounded-full px-3 py-0.5 text-xs text-muted hover:text-foreground">
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="leading-relaxed text-foreground">{text}</p>
+      )}
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-800 dark:text-amber-300" title="No matching bullet in cv.md. Make sure it is true before you send it.">
+          <TriangleAlert className="size-3" /> Not in your base CV
+        </span>
+        <span className="flex-1" />
+        {!editing && (
+          <button className={iconButton} aria-label="Edit wording" onClick={() => { setDraft(text); setEditing(true); }}>
+            <Pencil className="size-3.5" />
+          </button>
+        )}
+        {movable && <MoveButtons parent={itemId} id={id} siblings={siblings} first={first} last={last} dispatch={dispatch} label="bullet" />}
+        <button className={iconButton} aria-label="Remove bullet" onClick={() => dispatch({ type: "removeAdded", item: itemId, id })}>
+          <X className="size-3.5" />
+        </button>
+      </div>
+    </li>
+  );
+}
+
+function AddBulletForm({ n, itemId, dispatch }: { n: string; itemId: string; dispatch: Dispatch }) {
+  const [adding, setAdding] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const add = async () => {
+    const value = text.trim();
+    if (!value || busy) return;
+    setBusy(true);
+    const keywords = await fetchKeywords(n, value);
+    dispatch({ type: "add", item: itemId, id: crypto.randomUUID(), text: value, keywords });
+    setText("");
+    setBusy(false);
+    setAdding(false);
+  };
+
+  if (!adding) {
+    return (
+      <li>
+        <button onClick={() => setAdding(true)} className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2 py-0.5 text-xs text-muted hover:border-brand/40 hover:text-brand-text">
+          <Plus className="size-3" /> Add bullet
+        </button>
+      </li>
+    );
+  }
+
+  return (
+    <li className="rounded-lg border border-dashed border-border px-3 py-2 text-sm">
+      <textarea
+        autoFocus
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) add();
+          if (e.key === "Escape") setAdding(false);
+        }}
+        rows={2}
+        placeholder="Type a new bullet. Make sure it's true before you send it."
+        aria-label="New bullet"
+        className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:border-brand focus:outline-none"
+      />
+      <div className="mt-1.5 flex gap-2">
+        <button disabled={busy || !text.trim()} onClick={add} className="rounded-full bg-brand px-3 py-0.5 text-xs font-medium text-brand-foreground disabled:opacity-60">
+          Add bullet
+        </button>
+        <button onClick={() => { setAdding(false); setText(""); }} className="rounded-full px-3 py-0.5 text-xs text-muted hover:text-foreground">
+          Cancel
+        </button>
+      </div>
     </li>
   );
 }

@@ -25,8 +25,10 @@
  *
  * @typedef {{kind: "tailored"}|{kind: "base"}|{kind: "custom", text: string, keywords: string[]}} BulletUse
  * @typedef {{length: "full"|"one-page", tone: "tailored"|"conservative"}} Preset
+ * @typedef {{id: string, text: string, keywords: string[]}} AddedEntry
  * @typedef {{v: 1, sourceHash: string, preset: Preset, use: Record<string, BulletUse>,
- *            hidden: string[], shown: string[], order: Record<string, string[]>, restored: Record<string, number[]>}} StudioEdits
+ *            hidden: string[], shown: string[], order: Record<string, string[]>, restored: Record<string, number[]>,
+ *            added: Record<string, AddedEntry[]>, addedTags: Record<string, AddedEntry[]>}} StudioEdits
  */
 
 export const DEFAULT_PRESET = Object.freeze({ length: "full", tone: "tailored" });
@@ -136,7 +138,7 @@ export function restoredId(itemId, index) {
 
 /** @param {string} sourceHash @returns {StudioEdits} */
 export function emptyEdits(sourceHash) {
-  return { v: 1, sourceHash, preset: { ...DEFAULT_PRESET }, use: {}, hidden: [], shown: [], order: {}, restored: {} };
+  return { v: 1, sourceHash, preset: { ...DEFAULT_PRESET }, use: {}, hidden: [], shown: [], order: {}, restored: {}, added: {}, addedTags: {} };
 }
 
 /** True when Reset would change nothing. A fresh object here would still count as a new undo step. */
@@ -147,7 +149,9 @@ function isUntouched(edits) {
     && edits.shown.length === 0
     && Object.keys(edits.use).length === 0
     && Object.keys(edits.order).length === 0
-    && Object.keys(edits.restored).length === 0;
+    && Object.keys(edits.restored).length === 0
+    && Object.keys(edits.added).length === 0
+    && Object.keys(edits.addedTags).length === 0;
 }
 
 /**
@@ -170,6 +174,10 @@ export function parseEdits(raw, sourceHash) {
       .filter(([, u]) => u && (u.kind === "base" || u.kind === "tailored" || (u.kind === "custom" && typeof u.text === "string")))
       .map(([k, u]) => [k, u.kind === "custom" ? { kind: "custom", text: u.text, keywords: strings(u.keywords) } : { kind: u.kind }]),
   );
+  const entries = (v) =>
+    Array.isArray(v)
+      ? v.filter((e) => e && typeof e.id === "string" && typeof e.text === "string").map((e) => ({ id: e.id, text: e.text, keywords: strings(e.keywords) }))
+      : [];
   return {
     edits: {
       v: 1,
@@ -183,6 +191,8 @@ export function parseEdits(raw, sourceHash) {
       shown: strings(r.shown),
       order: Object.fromEntries(Object.entries(record(r.order)).map(([k, v]) => [k, strings(v)])),
       restored: Object.fromEntries(Object.entries(record(r.restored)).map(([k, v]) => [k, Array.isArray(v) ? v.filter(Number.isInteger) : []])),
+      added: Object.fromEntries(Object.entries(record(r.added)).map(([k, v]) => [k, entries(v)])),
+      addedTags: Object.fromEntries(Object.entries(record(r.addedTags)).map(([k, v]) => [k, entries(v)])),
     },
     stale: false,
   };
@@ -194,6 +204,12 @@ export function parseEdits(raw, sourceHash) {
  *   | {type: "move", parent: string, id: string, by: -1|1, siblings: string[]}
  *   | {type: "restore", item: string, index: number}
  *   | {type: "unrestore", item: string, index: number}
+ *   | {type: "add", item: string, id: string, text: string, keywords: string[]}
+ *   | {type: "editAdded", item: string, id: string, text: string, keywords: string[]}
+ *   | {type: "removeAdded", item: string, id: string}
+ *   | {type: "addTag", section: string, id: string, text: string, keywords: string[]}
+ *   | {type: "editTag", section: string, id: string, text: string, keywords: string[]}
+ *   | {type: "removeTag", section: string, id: string}
  *   | {type: "preset", preset: Partial<Preset>}
  *   | {type: "reset"}
  *   | {type: "replace", edits: StudioEdits}} StudioAction
@@ -251,6 +267,46 @@ export function studioReducer(edits, action, doc) {
         ...edits,
         restored: { ...edits.restored, [action.item]: (edits.restored[action.item] ?? []).filter((i) => i !== action.index) },
         order: order?.includes(id) ? { ...edits.order, [action.item]: order.filter((x) => x !== id) } : edits.order,
+      };
+    }
+    case "add": {
+      const list = edits.added[action.item] ?? [];
+      if (list.some((e) => e.id === action.id)) return edits;
+      return { ...edits, added: { ...edits.added, [action.item]: [...list, { id: action.id, text: action.text, keywords: action.keywords }] } };
+    }
+    case "editAdded": {
+      const list = edits.added[action.item] ?? [];
+      if (!list.some((e) => e.id === action.id)) return edits;
+      return { ...edits, added: { ...edits.added, [action.item]: list.map((e) => (e.id === action.id ? { id: e.id, text: action.text, keywords: action.keywords } : e)) } };
+    }
+    case "removeAdded": {
+      const list = edits.added[action.item] ?? [];
+      if (!list.some((e) => e.id === action.id)) return edits;
+      const order = edits.order[action.item];
+      return {
+        ...edits,
+        added: { ...edits.added, [action.item]: list.filter((e) => e.id !== action.id) },
+        order: order?.includes(action.id) ? { ...edits.order, [action.item]: order.filter((x) => x !== action.id) } : edits.order,
+      };
+    }
+    case "addTag": {
+      const list = edits.addedTags[action.section] ?? [];
+      if (list.some((e) => e.id === action.id)) return edits;
+      return { ...edits, addedTags: { ...edits.addedTags, [action.section]: [...list, { id: action.id, text: action.text, keywords: action.keywords }] } };
+    }
+    case "editTag": {
+      const list = edits.addedTags[action.section] ?? [];
+      if (!list.some((e) => e.id === action.id)) return edits;
+      return { ...edits, addedTags: { ...edits.addedTags, [action.section]: list.map((e) => (e.id === action.id ? { id: e.id, text: action.text, keywords: action.keywords } : e)) } };
+    }
+    case "removeTag": {
+      const list = edits.addedTags[action.section] ?? [];
+      if (!list.some((e) => e.id === action.id)) return edits;
+      const order = edits.order[action.section];
+      return {
+        ...edits,
+        addedTags: { ...edits.addedTags, [action.section]: list.filter((e) => e.id !== action.id) },
+        order: order?.includes(action.id) ? { ...edits.order, [action.section]: order.filter((x) => x !== action.id) } : edits.order,
       };
     }
     case "preset": {
@@ -318,28 +374,43 @@ export function bulletShown(b, edits) {
  * @param {StudioDoc} doc
  * @param {StudioEdits} edits
  * @returns {{view: import("./html-blocks.mjs").BlockView, added: Record<string, import("./html-blocks.mjs").AddedBullet[]>,
+ *            addedTags: Record<string, import("./html-blocks.mjs").AddedBullet[]>,
  *            coverage: {present: string[], missing: string[], pct: number|null}}}
  */
 export function resolveStudio(doc, edits) {
   const hidden = hiddenSet(doc, edits);
   const text = {};
   const added = {};
+  const addedTags = {};
   const found = new Set(doc.fixedKeywords);
   for (const s of doc.sections) {
     const visibleItems = s.items.filter((i) => !hidden.has(i.id));
     if (!hidden.has(s.id)) {
       for (const item of visibleItems) {
-        item.ownKeywords.forEach((k) => found.add(k));
+        const tagUse = item.kind === "tag" ? edits.use[item.id] : undefined;
+        if (tagUse?.kind === "custom") {
+          text[item.id] = tagUse.text;
+          tagUse.keywords.forEach((k) => found.add(k));
+        } else {
+          item.ownKeywords.forEach((k) => found.add(k));
+        }
         for (const b of item.bullets) {
           const shown = bulletShown(b, edits);
           if (shown.source !== "tailored") text[b.id] = shown.text;
           if (!hidden.has(b.id)) shown.keywords.forEach((k) => found.add(k));
         }
         const restored = (edits.restored[item.id] ?? []).filter((i) => item.restorable[i]);
-        if (restored.length) {
-          added[item.id] = restored.map((i) => ({ id: restoredId(item.id, i), text: item.restorable[i].text }));
+        const extra = edits.added[item.id] ?? [];
+        if (restored.length || extra.length) {
+          added[item.id] = [...restored.map((i) => ({ id: restoredId(item.id, i), text: item.restorable[i].text })), ...extra.map((e) => ({ id: e.id, text: e.text }))];
           restored.forEach((i) => item.restorable[i].keywords.forEach((k) => found.add(k)));
+          extra.forEach((e) => e.keywords.forEach((k) => found.add(k)));
         }
+      }
+      const extraTags = edits.addedTags[s.id] ?? [];
+      if (extraTags.length) {
+        addedTags[s.id] = extraTags.map((e) => ({ id: e.id, text: e.text }));
+        extraTags.forEach((e) => e.keywords.forEach((k) => found.add(k)));
       }
     }
   }
@@ -348,6 +419,7 @@ export function resolveStudio(doc, edits) {
   return {
     view: { hidden, order: edits.order, text },
     added,
+    addedTags,
     coverage: { present, missing, pct: doc.keywords.length ? Math.round((present.length / doc.keywords.length) * 100) : null },
   };
 }
