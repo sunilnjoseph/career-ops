@@ -472,6 +472,67 @@ test("a grouped company's roles fall back to the shared heading's label, and hid
   assert.ok(xaltsAt > -1 && xaltsAt < roleOneAt && roleOneAt < roleTwoAt, "the Xalts heading stays above its first visible role, not pushed down to the second");
 });
 
+test("parseBlocks reads a job entry's own designation as an editable role", () => {
+  const work = parseBlocks(GROUPED_HTML).sections.find((s) => s.kind === "experience");
+  assert.deepEqual(
+    work.items.map((i) => i.role),
+    [
+      { id: "s0i0d", inner: work.items[0].role.inner, text: "Founder" },
+      { id: "s0i1d", inner: work.items[1].role.inner, text: "Co-founder" },
+      { id: "s0i2d", inner: work.items[2].role.inner, text: "Product Lead" },
+      { id: "s0i3d", inner: work.items[3].role.inner, text: "Design Lead" },
+    ],
+  );
+});
+
+test("a custom role retexts the designation in the render and survives reordered or added bullets", () => {
+  const tree = parseBlocks(GROUPED_HTML);
+  const work = tree.sections.find((s) => s.kind === "experience");
+  const role = work.items[0].role;
+  const view = { hidden: new Set(), order: {}, text: { [role.id]: "Founder & CEO" } };
+  const rendered = renderBlocks(tree, view);
+  assert.match(rendered, /class="left designation">Founder &amp; CEO<\/div>/);
+  const reparsed = parseBlocks(rendered).sections.find((s) => s.kind === "experience");
+  assert.equal(reparsed.items[0].role.text, "Founder & CEO");
+  assert.equal(reparsed.items[0].bullets[0].text, "Founder bullet.");
+
+  // A freshly typed bullet lands after the designation's own slice of the
+  // entry, not before it — the designation substitution must not shift where
+  // the bullet-insertion logic thinks the entry's bullets start.
+  const withAdded = renderBlocks(tree, view, { added: { [work.items[0].id]: [{ id: "new1", text: "New bullet." }] } });
+  assert.match(withAdded, /class="left designation">Founder &amp; CEO<\/div>/);
+  assert.match(withAdded, /Founder bullet\.[\s\S]*New bullet\./);
+});
+
+test("a role without a custom edit renders unchanged, and a non-job entry (project, education, ...) has no role at all", () => {
+  const tree = parseBlocks(GROUPED_HTML);
+  const work = tree.sections.find((s) => s.kind === "experience");
+  const view = { hidden: new Set(), order: {}, text: {} };
+  assert.equal(renderBlocks(tree, view), GROUPED_HTML, "no edits means byte-for-byte output, designation included");
+
+  const { tree: genericTree, doc } = studio();
+  assert.equal(doc.sections[2].items[0].role, null, "the generic (non-sunil) fixture's job-header entries have no designation div to find");
+});
+
+test("buildStudioDoc surfaces a job's role, and the use/resolveStudio/render path retexts it like a bullet", () => {
+  const tree = parseBlocks(GROUPED_HTML);
+  const base = { summary: null, entries: [] };
+  const itemText = (id) => htmlText(tree.html.slice(...tree.sections[0].items.find((i) => i.id === id).role?.inner ?? [0, 0]));
+  const doc = buildStudioDoc({ tree, base, keywords: [], sourceHash: "h1", keywordsIn: () => [], itemText, fixedText: "" });
+  const founder = doc.sections[0].items[0];
+  assert.deepEqual(founder.role, { id: "s0i0d", text: "Founder" });
+
+  let edits = studioReducer(emptyEdits("h1"), { type: "use", id: founder.role.id, use: { kind: "custom", text: "Founder & CEO", keywords: ["leadership"] } }, doc);
+  const resolved = resolveStudio(doc, edits);
+  assert.equal(resolved.view.text[founder.role.id], "Founder & CEO");
+  const rendered = renderBlocks(tree, resolved.view, { added: resolved.added, addedTags: resolved.addedTags });
+  assert.match(rendered, /class="left designation">Founder &amp; CEO<\/div>/);
+
+  // Clicking back to the tailored wording clears the custom text.
+  edits = studioReducer(edits, { type: "use", id: founder.role.id, use: { kind: "tailored" } }, doc);
+  assert.equal(resolveStudio(doc, edits).view.text[founder.role.id], undefined);
+});
+
 test("wordDiff keeps a trailing comma apart from its word", () => {
   assert.deepEqual(wordDiff("Built the feature store", "Built the feature store, model monitoring"), [
     { op: "same", text: "Built the feature store" },

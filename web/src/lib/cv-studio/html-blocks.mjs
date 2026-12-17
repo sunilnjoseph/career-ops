@@ -9,7 +9,8 @@
  * fills.
  *
  * @typedef {{id: string, start: number, end: number, inner: [number, number], text: string}} Bullet
- * @typedef {{id: string, kind: "entry"|"tag"|"text", label: string, start: number, end: number, inner?: [number, number], bullets: Bullet[]}} Item
+ * @typedef {{id: string, inner: [number, number], text: string}} Role
+ * @typedef {{id: string, kind: "entry"|"tag"|"text", label: string, start: number, end: number, inner?: [number, number], bullets: Bullet[], role?: Role | null}} Item
  * @typedef {{id: string, title: string, kind: SectionKind, start: number, end: number, items: Item[]}} Section
  * @typedef {"summary"|"competencies"|"experience"|"projects"|"education"|"skills"|"other"} SectionKind
  * @typedef {{html: string, sections: Section[]}} BlockTree
@@ -112,6 +113,21 @@ function nearestNonEmptyLabel(html, from, to, labelClass) {
   return "";
 }
 
+// A job entry's own title (sunil pack: `<div class="left designation">{{ROLE}}</div>`,
+// plain escaped text, unlike project/education entries whose "designation" div
+// wraps a nested title span plus other fields). Null when the entry has no
+// such div (another template pack, or a hoisted group's role div the entry
+// itself does not carry).
+function jobRole(html, itemId, from, to) {
+  const re = /class="(?:[^"]*\s)?designation(?:\s[^"]*)?"[^>]*>/;
+  const m = re.exec(html.slice(from, to));
+  if (!m) return null;
+  const innerStart = from + m.index + m[0].length;
+  const innerEnd = html.indexOf("</div>", innerStart);
+  if (innerEnd < 0 || innerEnd > to) return null;
+  return { id: `${itemId}d`, inner: [innerStart, innerEnd], text: htmlText(html.slice(innerStart, innerEnd)) };
+}
+
 function sectionKind(body) {
   for (const [cls, kind] of KIND_BY_CLASS) if (new RegExp(`class="(?:[^"]*\\s)?${cls}(?:\\s|")`).test(body)) return kind;
   return "other";
@@ -142,10 +158,12 @@ export function parseBlocks(html) {
       const cls = ENTRY_CLASSES.find((c) => new RegExp(`class="${c}"`).test(body));
       if (cls) {
         items = elementsWithClass(html, el.open, el.end, "div", cls).map((e, k) => {
+          const itemId = `${id}i${k}`;
           const labelMatch = new RegExp(`class="${ENTRY_LABEL_CLASS[cls]}"[^>]*>([\\s\\S]*?)</`).exec(html.slice(e.open, e.end));
           let label = htmlText(labelMatch ? labelMatch[1] : html.slice(e.open, e.end)).slice(0, 80);
           if (!label) label = nearestNonEmptyLabel(html, el.open, e.start, ENTRY_LABEL_CLASS[cls]).slice(0, 80);
-          return { id: `${id}i${k}`, kind: "entry", label: label.replace(/:$/, ""), start: e.start, end: e.end, bullets: bulletsIn(html, e.open, e.end, `${id}i${k}`) };
+          const role = cls === "job" ? jobRole(html, itemId, e.open, e.end) : null;
+          return { id: itemId, kind: "entry", label: label.replace(/:$/, ""), start: e.start, end: e.end, bullets: bulletsIn(html, e.open, e.end, itemId), role };
         });
       }
     }
@@ -220,19 +238,34 @@ export function renderBlocks(tree, view, extra = {}) {
     if (text === undefined) return html.slice(b.start, b.end);
     return html.slice(b.start, b.inner[0]) + escapeHtml(text) + html.slice(b.inner[1], b.end);
   };
+  // The job title ("designation") sits in the item's own markup before its
+  // first bullet, same position regardless of what the bullets below it do
+  // (reordered, added to, retexted) — so it is always still a verbatim slice
+  // of `html` at `role.inner`, offset from `item.start` the same way `out`'s
+  // own prefix is. Applied as one more pass over whatever `out` the bullet
+  // logic below produced, rather than folded into it, so a role edit never
+  // has to reason about which of that logic's branches ran.
+  const withRole = (item, out) => {
+    if (!item.role) return out;
+    const text = view.text[item.role.id];
+    if (text === undefined) return out;
+    const from = item.role.inner[0] - item.start;
+    const to = item.role.inner[1] - item.start;
+    return out.slice(0, from) + escapeHtml(text) + out.slice(to);
+  };
   const renderItem = (item) => {
     if (item.inner) {
       const text = view.text[item.id];
       if (text !== undefined) return html.slice(item.start, item.inner[0]) + escapeHtml(text) + html.slice(item.inner[1], item.end);
     }
-    if (!item.bullets.length) return html.slice(item.start, item.end);
+    if (!item.bullets.length) return withRole(item, html.slice(item.start, item.end));
     const added = item.kind === "entry" ? (extra.added?.[item.id] ?? []).filter((a) => a.text.trim()) : [];
-    if (!added.length) return renderRange(html, item.start, item.end, item.bullets, arrange(item.bullets, view.order[item.id]), view.hidden, renderBullet);
+    if (!added.length) return withRole(item, renderRange(html, item.start, item.end, item.bullets, arrange(item.bullets, view.order[item.id]), view.hidden, renderBullet));
     const li = html.slice(item.bullets[0].start, item.bullets[0].inner[0]);
     const fresh = added.map((a) => ({ id: a.id, markup: `${li}${escapeHtml(a.text)}</li>` }));
     /** @type {(Bullet | {id: string, markup: string})[]} */
     const all = [...item.bullets, ...fresh];
-    return renderRange(html, item.start, item.end, item.bullets, arrange(all, view.order[item.id]), view.hidden, (c) => ("markup" in c ? c.markup : renderBullet(c)));
+    return withRole(item, renderRange(html, item.start, item.end, item.bullets, arrange(all, view.order[item.id]), view.hidden, (c) => ("markup" in c ? c.markup : renderBullet(c))));
   };
   const renderSection = (s) => {
     if (s.items.length && s.items.every((i) => view.hidden.has(i.id))) return "";

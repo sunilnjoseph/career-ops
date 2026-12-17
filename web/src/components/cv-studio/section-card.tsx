@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Check, Eye, EyeOff, Loader2, Pencil, Plus, Sparkles
 import { readSavedCliId } from "@/lib/saved-cli";
 import { cn } from "@/lib/cn";
 import { arrange } from "@/lib/cv-studio/html-blocks.mjs";
-import { bulletShown, restoredId, wordDiff, type StudioAction, type StudioBullet, type StudioEdits, type StudioItem, type StudioSection } from "@/lib/cv-studio/studio.mjs";
+import { bulletShown, restoredId, roleShown, wordDiff, type StudioAction, type StudioBullet, type StudioEdits, type StudioItem, type StudioRole, type StudioSection } from "@/lib/cv-studio/studio.mjs";
 
 type Dispatch = (a: StudioAction) => void;
 /** A bullet the tailor dropped and the user added back; `index` points into the item's `restorable`. */
@@ -203,6 +203,7 @@ function ItemBlock({ item, section, siblings, first, last, ...common }: Common &
           <HideButton id={item.id} hidden={isHidden} dispatch={dispatch} label={item.label} />
         </div>
       )}
+      {!isHidden && item.role && <RoleRow n={n} role={item.role} edits={edits} dispatch={dispatch} />}
       {!isHidden && (
         <ul className="mt-1 space-y-1.5">
           {rows.map((b, k) =>
@@ -236,6 +237,65 @@ function ItemBlock({ item, section, siblings, first, last, ...common }: Common &
           {/* The renderer anchors a new bullet on the item's first source bullet, same constraint as "Add back" above. */}
           {movable && item.bullets.length > 0 && <AddBulletForm n={n} itemId={item.id} dispatch={dispatch} />}
         </ul>
+      )}
+    </div>
+  );
+}
+
+/** A job entry's own title ("Product Lead — Vertical AI Agents & Banking Infrastructure"), editable the same way a bullet's wording is. */
+function RoleRow({ n, role, edits, dispatch }: { n: string; role: StudioRole; edits: StudioEdits; dispatch: Dispatch }) {
+  const shown = roleShown(role, edits);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(shown.text);
+  const [busy, setBusy] = useState(false);
+
+  const saveDraft = async () => {
+    if (busy) return;
+    const text = draft.trim();
+    if (!text || text === shown.text) return setEditing(false);
+    setBusy(true);
+    const keywords = await fetchKeywords(n, text);
+    dispatch({ type: "use", id: role.id, use: { kind: "custom", text, keywords } });
+    setBusy(false);
+    setEditing(false);
+  };
+
+  return (
+    <div className="mt-0.5">
+      {editing ? (
+        <div className="flex items-center gap-1.5">
+          <input
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") saveDraft();
+              if (e.key === "Escape") setEditing(false);
+            }}
+            aria-label="Edit designation"
+            className="flex-1 rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground focus:border-brand focus:outline-none"
+          />
+          <button disabled={busy} onClick={saveDraft} className="rounded-full bg-brand px-2.5 py-0.5 text-xs font-medium text-brand-foreground disabled:opacity-60">
+            Save
+          </button>
+          <button onClick={() => setEditing(false)} className="rounded-full px-2.5 py-0.5 text-xs text-muted hover:text-foreground">
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <div className="group flex items-center gap-1">
+          <p className="flex-1 truncate text-sm text-muted">{shown.text}</p>
+          <button
+            className={iconButton}
+            aria-label="Edit designation"
+            onClick={() => {
+              setDraft(shown.text);
+              setEditing(true);
+            }}
+          >
+            <Pencil className="size-3.5" />
+          </button>
+        </div>
       )}
     </div>
   );

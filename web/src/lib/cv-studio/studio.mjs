@@ -18,8 +18,9 @@
  * @typedef {{id: string, tailored: string, base: string|null, change: Change, similarity: number,
  *            keywords: {tailored: string[], base: string[]}, drivenBy: string[]}} StudioBullet
  * @typedef {{text: string, keywords: string[]}} Restorable
+ * @typedef {{id: string, text: string}} StudioRole
  * @typedef {{id: string, kind: "entry"|"tag"|"text", label: string, ownKeywords: string[],
- *            bullets: StudioBullet[], restorable: Restorable[]}} StudioItem
+ *            bullets: StudioBullet[], restorable: Restorable[], role: StudioRole | null}} StudioItem
  * @typedef {{id: string, title: string, kind: string, items: StudioItem[]}} StudioSection
  * @typedef {{sourceHash: string, keywords: string[], fixedKeywords: string[], sections: StudioSection[]}} StudioDoc
  *
@@ -106,7 +107,7 @@ export function buildStudioDoc({ tree, base, keywords, sourceHash, keywordsIn, i
       if (s.kind === "summary") {
         const b = item.bullets[0];
         const original = base.summary;
-        return { id: item.id, kind: item.kind, label: item.label, ownKeywords, bullets: [bullet(b, original, original ? similarity(b.text, original) : 0)], restorable: [] };
+        return { id: item.id, kind: item.kind, label: item.label, ownKeywords, bullets: [bullet(b, original, original ? similarity(b.text, original) : 0)], restorable: [], role: null };
       }
       const entry = item.kind === "entry" && s.kind === "experience" ? base.entries.find((e) => sameCompany(e.company, item.label)) : undefined;
       const originals = entry?.bullets ?? [];
@@ -118,6 +119,7 @@ export function buildStudioDoc({ tree, base, keywords, sourceHash, keywordsIn, i
         ownKeywords,
         bullets: item.bullets.map((b, k) => bullet(b, pairs[k] === null ? null : originals[pairs[k]], scores[k])),
         restorable: item.bullets.length ? unused.map((j) => ({ text: originals[j], keywords: keywordsIn(originals[j]) })) : [],
+        role: item.role ? { id: item.role.id, text: item.role.text } : null,
       };
     }),
   }));
@@ -369,6 +371,20 @@ export function bulletShown(b, edits) {
 }
 
 /**
+ * Which wording a job's designation shows: an explicit custom edit (the only
+ * kind a role has — there is no base-CV designation to fall back to the way
+ * a bullet falls back to `base`), or the tailored text.
+ *
+ * @param {StudioRole} role
+ * @param {StudioEdits} edits
+ */
+export function roleShown(role, edits) {
+  const use = edits.use[role.id];
+  if (use?.kind === "custom") return { text: use.text, keywords: use.keywords };
+  return { text: role.text, keywords: [] };
+}
+
+/**
  * Everything the preview and the coverage meter need, from one walk.
  *
  * @param {StudioDoc} doc
@@ -393,6 +409,11 @@ export function resolveStudio(doc, edits) {
           tagUse.keywords.forEach((k) => found.add(k));
         } else {
           item.ownKeywords.forEach((k) => found.add(k));
+        }
+        if (item.role) {
+          const shown = roleShown(item.role, edits);
+          if (shown.text !== item.role.text) text[item.role.id] = shown.text;
+          shown.keywords.forEach((k) => found.add(k));
         }
         for (const b of item.bullets) {
           const shown = bulletShown(b, edits);
