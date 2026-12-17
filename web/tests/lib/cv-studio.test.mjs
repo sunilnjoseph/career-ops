@@ -549,6 +549,26 @@ test("addTag renders a new competency pill alongside the source ones", () => {
   );
 });
 
+test("an added competency tag carries the sunil pack's dot class, like its siblings", () => {
+  const html = `<html><head><style>.page{}</style></head><body><div class="page">
+  <div class="section">
+    <div class="section-title">Core Competencies</div>
+    <div class="competency-dots"><span class="dot competency-tag">Digital Asset Tokenization</span>
+      <span class="dot competency-tag">Institutional Custody</span></div>
+  </div>
+</div></body></html>`;
+  const tree = parseBlocks(html);
+  const section = tree.sections[0];
+  const view = { hidden: new Set(), order: {}, text: {} };
+  const rendered = renderBlocks(tree, view, { addedTags: { [section.id]: [{ id: "tagA", text: "Product Discovery" }] } });
+  // The CSS separator (.dot + .dot::before) only fires between two `.dot`
+  // siblings, so an added tag without that class got no separator — the
+  // symptom that used to make someone type a literal "· " into the tag text,
+  // which then printed as "|" in the PDF instead of a dot (#xalts-tag-dot).
+  assert.match(rendered, /<span class="dot competency-tag">Product Discovery<\/span>/);
+  assert.deepEqual(parseBlocks(rendered).sections[0].items.map((i) => i.label), ["Digital Asset Tokenization", "Institutional Custody", "Product Discovery"]);
+});
+
 test("editTag changes a typed skill's own text and removeTag drops it", () => {
   const { tree, doc } = studio();
   let edits = studioReducer(emptyEdits("h1"), { type: "addTag", section: "s1", id: "tagA", text: "LangChain", keywords: [] }, doc);

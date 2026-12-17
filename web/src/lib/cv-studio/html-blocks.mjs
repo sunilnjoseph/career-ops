@@ -238,7 +238,16 @@ export function renderBlocks(tree, view, extra = {}) {
     if (s.items.length && s.items.every((i) => view.hidden.has(i.id))) return "";
     const addedTags = s.kind === "competencies" ? (extra.addedTags?.[s.id] ?? []).filter((a) => a.text.trim()) : [];
     if (!addedTags.length) return renderRange(html, s.start, s.end, s.items, arrange(s.items, view.order[s.id]), view.hidden, renderItem);
-    const fresh = addedTags.map((a) => ({ id: a.id, markup: `<span class="competency-tag">${escapeHtml(a.text)}</span>` }));
+    // Mirror an existing tag's own opening/closing markup (same as a new
+    // bullet reuses its sibling <li>'s tag, above) instead of a hardcoded
+    // `<span class="competency-tag">`: the sunil pack's tags carry a `dot`
+    // class that drives the " · " separator between them (.dot + .dot). A
+    // plain span without that class gets no separator, which is why an
+    // added tag used to need a typed "· " of its own — and that literal
+    // character, unlike the CSS-generated one, printed as "|" in the PDF.
+    const tagOpen = s.items.length ? html.slice(s.items[0].start, s.items[0].inner[0]) : '<span class="competency-tag">';
+    const tagClose = s.items.length ? html.slice(s.items[0].inner[1], s.items[0].end) : "</span>";
+    const fresh = addedTags.map((a) => ({ id: a.id, markup: `${tagOpen}${escapeHtml(a.text)}${tagClose}` }));
     /** @type {(Item | {id: string, markup: string})[]} */
     const all = [...s.items, ...fresh];
     return renderRange(html, s.start, s.end, s.items, arrange(all, view.order[s.id]), view.hidden, (c) => ("markup" in c ? c.markup : renderItem(c)));
